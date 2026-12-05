@@ -18,16 +18,19 @@ The third file tightens EXECUTE privileges after all functions exist. It is not 
 
 New profiles are created with role `customer`. The current SQL deliberately has no public/client-side role-escalation or bootstrap RPC. After the intended master account has signed up, assign `profiles.role = 'master'` once through a trusted administrator path (for example, the Supabase SQL Editor after verifying the exact auth user). Never let the browser set its own role and never put the service-role key in the app.
 
-## Authentication and portal work still required
+## Current client integration (source code only)
 
-The current customer screen accepts a short local demo code. The backend access-code RPC requires an authenticated Supabase user and a high-entropy code (at least 24 characters; generated codes are 32 hexadecimal characters). These are different flows and must not be wired together by simply sending the existing short code to the RPC.
+The web and Android WebView entry pages now load the Supabase SDK, `portal-cloud.js`, and `cloud-auth-ui.js`. The cloud path supports email/password sign-up and sign-in, customer claim of a 32-character access code, master project creation, one-time code issuance, stage creation/status updates, expense entry, estimate creation, and photo report uploads to the private bucket. The customer cloud screen reads project stages, expenses, estimate headers, and report descriptions.
 
-Before enabling production use, the client still needs:
-- Supabase Auth sign-in/session handling for both master and customer.
-- A master-only project creation flow and server-generated access-code issuance.
-- A customer sign-in step followed by `claim_project_access_code` (or a consistently implemented email invitation flow).
-- Cloud CRUD for projects, stages, expenses, estimates, reports, and activity.
-- Real file uploads to the private `project-reports` bucket, with database metadata saved only after successful upload.
-- UI states for expired/revoked codes, auth expiry, offline mode, and upload failures.
+The existing demo path remains separate and localStorage-based. The cloud UI does not silently migrate demo/localStorage records into the database. The Android assets mirror the cloud scripts and config. JavaScript syntax was checked for both web and Android script sets.
 
-Keep the existing visual layout intact while implementing these behaviors. Until these steps are complete and tested with two separate accounts/devices, the portal must continue to be labelled as demo/local mode.
+## Remaining before production
+
+- Apply the SQL files in Supabase only after explicit approval; remote DB is still empty.
+- Assign the intended first master profile role through a trusted administrator path after that user signs up.
+- Configure and test Supabase Auth email confirmation/redirect URLs for the actual portal origin.
+- Test two separate accounts and devices end-to-end, including RLS, code expiry/revocation, and private storage access.
+- Add customer-visible signed photo links and richer estimate item display; currently the customer view lists estimate versions and report descriptions.
+- Add robust loading/error/offline states and production UI polish.
+
+Keep the existing demo flow clearly separated. Do not describe the cloud path as production-ready until the remote schema is applied and the two-account tests pass.
