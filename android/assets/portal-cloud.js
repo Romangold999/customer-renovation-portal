@@ -232,6 +232,17 @@
     return data;
   }
 
+  async function listEstimateItems(estimateIds) {
+    await requireUser();
+    const ids = Array.from(estimateIds || []).filter(Boolean);
+    if (!ids.length) return [];
+    const { data, error } = await getClient().from('estimate_items')
+      .select('id,estimate_id,title,category,unit,quantity,unit_price,total,position,status')
+      .in('estimate_id', ids).order('position', { ascending: true });
+    if (error) throw error;
+    return data || [];
+  }
+
   async function listReportFiles(reportId) {
     await requireUser();
     const { data, error } = await getClient().from('report_files')
@@ -244,6 +255,6 @@
   window.PortalCloud = Object.freeze({
     getClient, getProfile, signIn, signUp, signOut, requireUser,
     claimAccessCode, listProjects, getProject, createProject, createAccessCode,
-    listProjectRows, addStage, updateStage, addExpense, createEstimate, createReport, listReportFiles, signedReportUrl
+    listProjectRows, addStage, updateStage, addExpense, createEstimate, listEstimateItems, createReport, listReportFiles, signedReportUrl
   });
 })();
