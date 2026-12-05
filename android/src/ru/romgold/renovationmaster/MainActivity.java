@@ -15,7 +15,8 @@ import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 4107;
-    private static final String PORTAL_HOST = "customer-renovation-portal.netlify.app";
+    private static final String PORTAL_HOST = "romangold999.github.io";
+    private static final String PORTAL_PATH = "/customer-renovation-portal/";
     private WebView webView;
     private ValueCallback<Uri[]> uploadCallback;
 
@@ -101,7 +102,7 @@ public class MainActivity extends Activity {
         setContentView(webView);
         // The APK is the master's native shell; authentication and data are shared
         // with the production portal instead of a stale localStorage copy.
-        webView.loadUrl("https://" + PORTAL_HOST + "/?mode=master&build=0.2.5");
+        webView.loadUrl("https://" + PORTAL_HOST + PORTAL_PATH + "?mode=master&build=0.2.6");
     }
 
     @Override
