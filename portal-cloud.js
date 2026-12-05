@@ -156,8 +156,14 @@
   async function createEstimate(projectId, items, notes) {
     await assertMaster();
     const db = getClient();
+    // Every project has a unique (project_id, version); always append the next version.
+    const { data: previous, error: previousError } = await db.from('estimates')
+      .select('version').eq('project_id', projectId)
+      .order('version', { ascending: false }).limit(1);
+    if (previousError) throw previousError;
+    const nextVersion = (previous && previous.length ? Number(previous[0].version) : 0) + 1;
     const { data: estimate, error } = await db.from('estimates').insert({
-      project_id: projectId, notes: String(notes || ''), status: 'draft'
+      project_id: projectId, version: nextVersion, notes: String(notes || ''), status: 'draft'
     }).select().single();
     if (error) throw error;
     const rows = (items || []).map((item, index) => ({
