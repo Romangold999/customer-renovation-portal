@@ -267,6 +267,83 @@
     return data.signedUrl;
   }
 
+  async function createPurchase(projectId, description, amount, files) {
+    await assertMaster();
+    const text = String(description || '').trim();
+    const value = Number(amount);
+    if (!text) throw new Error('Добавьте описание покупки');
+    if (!Number.isFinite(value) || value < 0) throw new Error('Укажите корректную сумму');
+    const db = getClient();
+    const { data: purchase, error } = await db.from('project_purchases').insert({
+      project_id: projectId, description: text, amount: value
+    }).select().single();
+    if (error) throw error;
+    const uploaded = [];
+    try {
+      for (const file of Array.from(files || [])) {
+        if (!(file instanceof File)) continue;
+        const mime = file.type || (/\.pdf$/i.test(file.name) ? 'application/pdf' : '');
+        if (!(mime === 'application/pdf' || mime.startsWith('image/'))) {
+          throw new Error('Можно прикреплять только фотографии и PDF');
+        }
+        if (file.size > 25 * 1024 * 1024) throw new Error('Файл больше 25 МБ: ' + file.name);
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) || 'receipt';
+        const path = projectId + '/purchases/' + purchase.id + '/' + crypto.randomUUID() + '-' + safeName;
+        const result = await db.storage.from('project-reports').upload(path, file, {
+          contentType: mime, upsert: false
+        });
+        if (result.error) throw result.error;
+        uploaded.push({
+          purchase_id: purchase.id, storage_path: path, original_name: file.name,
+          mime_type: mime, size_bytes: file.size
+        });
+      }
+      if (uploaded.length) {
+        const saved = await db.from('purchase_files').insert(uploaded);
+        if (saved.error) throw saved.error;
+      }
+    } catch (error) {
+      if (uploaded.length) await db.storage.from('project-reports').remove(uploaded.map(x => x.storage_path));
+      await db.from('project_purchases').delete().eq('id', purchase.id);
+      throw error;
+    }
+    return purchase;
+  }
+
+  async function listPurchaseFiles(purchaseIds) {
+    await requireUser();
+    const ids = Array.from(purchaseIds || []).filter(Boolean);
+    if (!ids.length) return [];
+    const { data, error } = await getClient().from('purchase_files')
+      .select('id,purchase_id,storage_path,original_name,mime_type,size_bytes,created_at')
+      .in('purchase_id', ids).order('created_at', { ascending: true });
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function signedPurchaseUrl(path, expiresInSeconds) {
+    await requireUser();
+    const { data, error } = await getClient().storage.from('project-reports')
+      .createSignedUrl(path, expiresInSeconds || 900);
+    if (error) throw error;
+    return data.signedUrl;
+  }
+
+  async function deletePurchase(purchaseId) {
+    await assertMaster();
+    const db = getClient();
+    const { data: files, error: filesError } = await db.from('purchase_files')
+      .select('storage_path').eq('purchase_id', purchaseId);
+    if (filesError) throw filesError;
+    const paths = (files || []).map(x => x.storage_path).filter(Boolean);
+    if (paths.length) {
+      const { error } = await db.storage.from('project-reports').remove(paths);
+      if (error) throw new Error('Не удалось удалить файлы чека: ' + error.message);
+    }
+    const { error } = await db.from('project_purchases').delete().eq('id', purchaseId);
+    if (error) throw error;
+  }
+
   async function updateStage(projectId, stageId, patch) {
     await assertMaster();
     const allowed = {};
@@ -302,6 +379,6 @@
   window.PortalCloud = Object.freeze({
     getClient, getProfile, signIn, signUp, signOut, requireUser,
     claimAccessCode, listProjects, getProject, createProject, createAccessCode, getPublicProject, revokeProjectLink, deleteProject,
-    listProjectRows, addStage, updateStage, addExpense, createEstimate, listEstimateItems, createReport, listReportFiles, signedReportUrl
+    listProjectRows, addStage, updateStage, addExpense, createEstimate, listEstimateItems, createReport, listReportFiles, signedReportUrl, createPurchase, listPurchaseFiles, signedPurchaseUrl, deletePurchase
   });
 })();
