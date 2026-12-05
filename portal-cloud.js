@@ -127,6 +127,35 @@
     return data;
   }
 
+  async function getPublicProject(code) {
+    const { data, error } = await getClient().functions.invoke('project-access', {
+      body: { action: 'view', code: String(code || '').trim() }
+    });
+    if (error) throw new Error(error.message || 'Не удалось открыть объект по ссылке');
+    if (!data || !data.project) throw new Error('Объект не найден или ссылка недействительна');
+    return data;
+  }
+
+  async function revokeProjectLink(projectId) {
+    await assertMaster();
+    const { data, error } = await getClient().functions.invoke('project-access', {
+      body: { action: 'revoke', projectId: String(projectId || '') }
+    });
+    if (error) throw new Error(error.message || 'Не удалось отозвать ссылку');
+    if (!data || data.success !== true) throw new Error((data && data.error) || 'Отзыв ссылки не подтверждён сервером');
+    return data;
+  }
+
+  async function deleteProject(projectId) {
+    await assertMaster();
+    const { data, error } = await getClient().functions.invoke('project-access', {
+      body: { action: 'delete', projectId: String(projectId || '') }
+    });
+    if (error) throw new Error(error.message || 'Не удалось удалить объект');
+    if (!data || data.success !== true) throw new Error((data && data.error) || 'Удаление не подтверждено сервером');
+    return data;
+  }
+
   async function listProjectRows(table, projectId, columns) {
     await requireUser();
     const { data, error } = await getClient().from(table).select(columns || '*')
@@ -272,7 +301,7 @@
 
   window.PortalCloud = Object.freeze({
     getClient, getProfile, signIn, signUp, signOut, requireUser,
-    claimAccessCode, listProjects, getProject, createProject, createAccessCode,
+    claimAccessCode, listProjects, getProject, createProject, createAccessCode, getPublicProject, revokeProjectLink, deleteProject,
     listProjectRows, addStage, updateStage, addExpense, createEstimate, listEstimateItems, createReport, listReportFiles, signedReportUrl
   });
 })();

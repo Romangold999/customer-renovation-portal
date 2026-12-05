@@ -1,0 +1,1 @@
+[functions.project-access]\nverify_jwt = false\n
