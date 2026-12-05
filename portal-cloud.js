@@ -220,9 +220,30 @@
     return data.signedUrl;
   }
 
+  async function updateStage(projectId, stageId, patch) {
+    await assertMaster();
+    const allowed = {};
+    for (const key of ['title','description','position','status','start_date','due_date']) {
+      if (Object.prototype.hasOwnProperty.call(patch || {}, key)) allowed[key] = patch[key];
+    }
+    const { data, error } = await getClient().from('stages').update(allowed)
+      .eq('id', stageId).eq('project_id', projectId).select().single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function listReportFiles(reportId) {
+    await requireUser();
+    const { data, error } = await getClient().from('report_files')
+      .select('id,storage_path,original_name,mime_type,size_bytes,created_at')
+      .eq('report_id', reportId).order('created_at', { ascending: true });
+    if (error) throw error;
+    return data || [];
+  }
+
   window.PortalCloud = Object.freeze({
     getClient, getProfile, signIn, signUp, signOut, requireUser,
     claimAccessCode, listProjects, getProject, createProject, createAccessCode,
-    listProjectRows, addStage, addExpense, createEstimate, createReport, signedReportUrl
+    listProjectRows, addStage, updateStage, addExpense, createEstimate, createReport, listReportFiles, signedReportUrl
   });
 })();
