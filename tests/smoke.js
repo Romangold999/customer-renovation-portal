@@ -44,5 +44,7 @@ assert(get("#content").innerHTML.includes("Укладка плитки"),"custom
 assert(get("#content").innerHTML.includes("150"),"customer estimate amount missing");
 customerTab("reports");
 assert(get("#content").innerHTML.includes("Первый фотоотчёт"),"customer report missing");
+const cloudAuthSource=fs.readFileSync(path.join(__dirname,"..","cloud-auth-ui.js"),"utf8");
+assert(cloudAuthSource.includes("<h1>'+esc(title)+'</h1>"),"cloud workspace title must be HTML-escaped");
 console.log("SMOKE_TEST_OK");
 console.log("projects=2 stages=1 expenses=1 estimate_items=1 report_files=2 customer_access_code=6_digits");

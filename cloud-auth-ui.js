@@ -17,7 +17,7 @@ function shell(title,html){
  hideLegacy();
  let root=$('#cloudWorkspace');
  if(!root){root=document.createElement('main');root.id='cloudWorkspace';root.style.cssText='max-width:980px;margin:30px auto;padding:24px;color:var(--text,#172033)';document.body.appendChild(root)}
- root.innerHTML='<header style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><p class="eyebrow">РЕМОНТ РЯДОМ · ОБЛАКО</p><h1>'+title+'</h1></div><button id="cloudLogout" class="exit">Выйти</button></header><div id="cloudWorkspaceBody">'+html+'</div>';
+ root.innerHTML='<header style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><p class="eyebrow">РЕМОНТ РЯДОМ · ОБЛАКО</p><h1>'+esc(title)+'</h1></div><button id="cloudLogout" class="exit">Выйти</button></header><div id="cloudWorkspaceBody">'+html+'</div>';
  $('#cloudLogout').onclick=async()=>{try{await PortalCloud.signOut()}finally{root.remove();login.classList.remove('hidden')}};
  return $('#cloudWorkspaceBody');
 }
