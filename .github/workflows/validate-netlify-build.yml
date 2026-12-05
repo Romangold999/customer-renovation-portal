@@ -31,6 +31,9 @@ jobs:
             node --check "$file"
           done
 
+      - name: Run smoke tests
+        run: node tests/smoke.js
+
       - name: Build Netlify publish directory
         run: bash scripts/build-netlify.sh
 

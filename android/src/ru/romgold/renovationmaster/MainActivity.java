@@ -7,12 +7,14 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 4107;
+    private static final String PORTAL_HOST = "customer-renovation-portal.netlify.app";
     private WebView webView;
     private ValueCallback<Uri[]> uploadCallback;
 
@@ -27,38 +29,34 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
-        settings.setAllowFileAccess(true);
+        settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(true);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setSupportMultipleWindows(false);
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
-            public void onPageFinished(WebView view, String url) {
-                super.onPageFinished(view, url);
-                // This APK is exclusively the master's app. Customer pages are
-                // browser-only; hide them and open the master workspace directly.
-                view.evaluateJavascript(
-                    "(function(){" +
-                    "var login=document.getElementById('login');if(login)login.classList.add('hidden');" +
-                    "var customer=document.getElementById('app');if(customer)customer.classList.add('hidden');" +
-                    "var root=document.getElementById('masterApp');if(root)root.classList.remove('hidden');" +
-                    "var exit=document.getElementById('masterExitBtn');if(exit)exit.remove();" +
-                    "if(typeof window.masterShow==='function')window.masterShow('overview');" +
-                    "})();",
-                    null
-                );
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if ("https".equalsIgnoreCase(uri.getScheme())
+                        && PORTAL_HOST.equalsIgnoreCase(uri.getHost())) {
+                    return false;
+                }
+                if ("https".equalsIgnoreCase(uri.getScheme())) {
+                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                }
+                return true;
             }
         });
+
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
                     FileChooserParams params) {
                 if (uploadCallback != null) uploadCallback.onReceiveValue(null);
                 uploadCallback = callback;
-                Intent intent;
                 try {
-                    intent = params.createIntent();
+                    Intent intent = params.createIntent();
                     startActivityForResult(intent, FILE_CHOOSER_REQUEST);
                     return true;
                 } catch (Exception ex) {
@@ -70,7 +68,9 @@ public class MainActivity extends Activity {
         });
 
         setContentView(webView);
-        webView.loadUrl("file:///android_asset/index.html?mode=master");
+        // The APK is the master's native shell; authentication and data are shared
+        // with the production portal instead of a stale localStorage copy.
+        webView.loadUrl("https://" + PORTAL_HOST + "/?mode=master");
     }
 
     @Override
