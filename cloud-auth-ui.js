@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 const pendingJoin = new URLSearchParams(window.location.search).get('join');
-if(pendingJoin){window.location.replace('/customer.html?join='+encodeURIComponent(pendingJoin)+window.location.hash);return;}
+if(pendingJoin){const customerUrl=new URL('customer.html',window.location.href);customerUrl.searchParams.set('join',pendingJoin);customerUrl.hash=window.location.hash;window.location.replace(customerUrl.href);return;}
 const $=s=>document.querySelector(s);
 const login=$('#login');
 if(!login||!window.PortalCloud)return;
@@ -72,7 +72,7 @@ async function openMasterProject(profile,projectId){
   createLinkBtn.disabled=true;createLinkBtn.textContent='Создаём ссылку…';linkResult.textContent='';
   try{
    const code=await PortalCloud.createAccessCode(projectId);
-   const link=new URL('/customer.html?join='+encodeURIComponent(code),window.location.origin).href;
+   const customerUrl=new URL('customer.html',window.location.href);customerUrl.searchParams.set('join',code);const link=customerUrl.href;
    linkResult.innerHTML='<div style="padding:12px 0"><b>Персональная ссылка готова</b><p style="font-size:12px;margin:8px 0"><a href="'+esc(link)+'" target="_blank" rel="noopener">'+esc(link)+'</a></p><button type="button" id="copyCustomerLink">Скопировать ссылку</button><span id="copyCustomerStatus" style="font-size:11px;margin-left:8px"></span><p style="font-size:11px;color:#7b8798;margin:8px 0 0">Заказчику не нужны регистрация, почта или пароль — достаточно открыть эту ссылку. Если создать новую ссылку, предыдущая перестанет работать.</p></div>';
    body.querySelector('#copyCustomerLink').onclick=async()=>{
     const status=body.querySelector('#copyCustomerStatus');
