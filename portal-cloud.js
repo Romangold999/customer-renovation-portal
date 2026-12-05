@@ -188,6 +188,25 @@
     return data;
   }
 
+  async function createFinanceEntry(projectId, entryType, description, amount) {
+    await assertMaster();
+    if (!['work_payment','material_funding'].includes(entryType)) throw new Error('Неизвестный тип финансовой операции');
+    const text = String(description || '').trim();
+    const value = Number(amount);
+    if (!Number.isFinite(value) || value <= 0) throw new Error('Сумма должна быть больше нуля');
+    const { data, error } = await getClient().from('project_finance_entries').insert({
+      project_id: projectId, entry_type: entryType, description: text, amount: value
+    }).select().single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function deleteFinanceEntry(entryId) {
+    await assertMaster();
+    const { error } = await getClient().from('project_finance_entries').delete().eq('id', entryId);
+    if (error) throw error;
+  }
+
   async function createEstimate(projectId, items, notes) {
     await assertMaster();
     const db = getClient();
@@ -379,6 +398,6 @@
   window.PortalCloud = Object.freeze({
     getClient, getProfile, signIn, signUp, signOut, requireUser,
     claimAccessCode, listProjects, getProject, createProject, createAccessCode, getPublicProject, revokeProjectLink, deleteProject,
-    listProjectRows, addStage, updateStage, addExpense, createEstimate, listEstimateItems, createReport, listReportFiles, signedReportUrl, createPurchase, listPurchaseFiles, signedPurchaseUrl, deletePurchase
+    listProjectRows, addStage, updateStage, addExpense, createEstimate, listEstimateItems, createReport, listReportFiles, signedReportUrl, createPurchase, listPurchaseFiles, signedPurchaseUrl, deletePurchase, createFinanceEntry, deleteFinanceEntry
   });
 })();
