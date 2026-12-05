@@ -8,14 +8,24 @@ function showError(message){
  root.innerHTML='<section class="customer-card"><div class="brand-mark">Р<span>·</span></div><p class="eyebrow">КАБИНЕТ ЗАКАЗЧИКА</p><h1>Не удалось открыть объект</h1><p class="customer-error">'+esc(message)+'</p><p class="customer-muted">Попросите мастера проверить ссылку или создать новую.</p></section>';
 }
 function render(data){
- const project=data.project,stages=data.stages||[],expenses=data.expenses||[],estimates=data.estimates||[],items=data.estimateItems||[],reports=data.reports||[];
+ const project=data.project,stages=data.stages||[],expenses=data.expenses||[],estimates=data.estimates||[],items=data.estimateItems||[],reports=data.reports||[],purchases=data.purchases||[];
  const spend=expenses.reduce((sum,x)=>sum+Number(x.amount||0),0);
+ const materialSpend=purchases.reduce((sum,x)=>sum+Number(x.amount||0),0);
  const estimateHtml=estimates.length?estimates.map(x=>{
   const rows=items.filter(i=>i.estimate_id===x.id),sum=rows.reduce((n,i)=>n+Number(i.total||0),0);
   return '<article class="customer-report"><b>Версия '+esc(x.version)+' · '+esc(x.status)+'</b>'+
    (rows.length?rows.map(i=>'<p>'+esc(i.title)+' · '+Number(i.quantity).toLocaleString('ru-RU')+' '+esc(i.unit)+' × '+money(i.unit_price)+' = '+money(i.total)+'</p>').join(''):'<p class="customer-muted">Позиции пока не добавлены.</p>')+
    '<b>Итого: '+money(sum)+'</b></article>';
  }).join(''):'<p class="customer-muted">Смета пока не добавлена.</p>';
+ const purchaseHtml=purchases.length?purchases.map(p=>{
+  const files=p.files||[];
+  const attachments=files.map(f=>{
+   if(String(f.mime_type||'').startsWith('image/'))return '<a href="'+esc(f.url)+'" target="_blank" rel="noopener"><img class="customer-photo" src="'+esc(f.url)+'" alt="'+esc(f.original_name)+'" loading="lazy" draggable="false"></a>';
+   if(f.mime_type==='application/pdf')return '<div class="customer-pdf"><iframe src="'+esc(f.url)+'#toolbar=0&navpanes=0'+'" title="'+esc(f.original_name)+'"></iframe><a href="'+esc(f.url)+'" target="_blank" rel="noopener">Открыть чек PDF</a></div>';
+   return '';
+  }).join('');
+  return '<article class="customer-report"><div class="customer-purchase-head"><div><b>'+esc(p.description)+'</b><p class="customer-muted">'+new Date(p.created_at).toLocaleString('ru-RU')+'</p></div><b>'+money(p.amount)+'</b></div>'+(attachments?'<div class="customer-photo-grid">'+attachments+'</div>':'<p class="customer-muted">Чек не прикреплён.</p>')+'</article>';
+ }).join(''):'<p class="customer-muted">Покупок пока нет.</p>';
  const reportHtml=reports.length?reports.map(r=>{
   const photos=(r.files||[]).filter(f=>String(f.mime_type||'').startsWith('image/'));
   return '<article class="customer-report"><b>'+esc(r.title)+'</b><p>'+esc(r.note||'')+'</p>'+
@@ -23,12 +33,21 @@ function render(data){
    '</article>';
  }).join(''):'<p class="customer-muted">Фотоотчётов пока нет.</p>';
  root.innerHTML='<section class="customer-card"><div class="brand-mark">Р<span>·</span></div><p class="eyebrow">РЕМОНТ РЯДОМ · ВАШ ОБЪЕКТ</p><h1>'+esc(project.name)+'</h1><p class="customer-muted">'+esc(project.address||'Адрес не указан')+'</p>'+
-  '<div class="customer-stat-grid"><div class="customer-stat"><small>Бюджет</small><b>'+money(project.budget)+'</b></div><div class="customer-stat"><small>Расходы</small><b>'+money(spend)+'</b></div><div class="customer-stat"><small>Этапы работ</small><b>'+stages.length+'</b></div></div>'+
+  '<div class="customer-stat-grid"><div class="customer-stat"><small>Бюджет</small><b>'+money(project.budget)+'</b></div><div class="customer-stat"><small>Потрачено на материалы</small><b id="materialsCounter" data-target="'+materialSpend+'">0 ₽</b></div><div class="customer-stat"><small>Прочие расходы</small><b>'+money(spend)+'</b></div><div class="customer-stat"><small>Покупки</small><b>'+purchases.length+'</b></div></div>'+
   '<section class="customer-section"><h2>Этапы работ</h2>'+(stages.length?stages.map(x=>'<p><b>'+esc(x.title)+'</b> — '+esc(statusName(x.status))+(x.description?'<br><span class="customer-muted">'+esc(x.description)+'</span>':'')+'</p>').join(''):'<p class="customer-muted">Мастер пока не добавил этапы.</p>')+'</section>'+
   '<section class="customer-section"><h2>Расходы</h2>'+(expenses.length?expenses.map(x=>'<p>'+esc(x.title)+' — <b>'+money(x.amount)+'</b></p>').join(''):'<p class="customer-muted">Расходов пока нет.</p>')+'</section>'+
+  '<section class="customer-section"><h2>Покупки и чеки</h2><div class="customer-material-total">'+money(materialSpend)+' потрачено на материалы</div>'+purchaseHtml+'</section>'+
   '<section class="customer-section"><h2>Сметы</h2>'+estimateHtml+'</section>'+
   '<section class="customer-section"><h2>Фотоотчёты</h2>'+reportHtml+'</section>'+
   '<p class="customer-muted">Данные обновляются мастером. Эта страница доступна только по персональной ссылке.</p></section>';
+ const counter=root.querySelector('#materialsCounter');
+ if(counter){
+  const target=Number(counter.dataset.target||0),start=performance.now(),duration=1000;
+  const format=n=>Math.round(n).toLocaleString('ru-RU')+' ₽';
+  const tick=now=>{const t=Math.min(1,(now-start)/duration),eased=1-Math.pow(1-t,3);counter.textContent=format(target*eased);if(t<1)requestAnimationFrame(tick)};
+  if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)counter.textContent=format(target);
+  else requestAnimationFrame(tick);
+ }
 }
 (async function init(){
  if(!/^[0-9a-f]{32}$/i.test(code)){showError('Персональная ссылка неполная или повреждена.');return;}
