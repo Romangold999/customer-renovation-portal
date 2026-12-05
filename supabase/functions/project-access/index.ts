@@ -39,15 +39,16 @@ Deno.serve(async (req: Request) => {
       if (accessError) throw accessError;
       if (!access) return json({ error: "Ссылка недействительна или отозвана. Попросите мастера создать новую." }, 404);
       const projectId = access.project_id;
-      const [projectResult, stagesResult, expensesResult, estimatesResult, reportsResult, purchasesResult] = await Promise.all([
+      const [projectResult, stagesResult, expensesResult, estimatesResult, reportsResult, purchasesResult, financeEntriesResult] = await Promise.all([
         admin.from("projects").select("id,name,address,status,budget,paid,start_date,target_date").eq("id", projectId).maybeSingle(),
         admin.from("stages").select("id,title,description,status,start_date,due_date,position").eq("project_id", projectId).order("position", { ascending: true }),
         admin.from("expenses").select("id,title,category,amount,expense_date,note").eq("project_id", projectId).order("expense_date", { ascending: false }),
         admin.from("estimates").select("id,version,status,notes,created_at").eq("project_id", projectId).order("version", { ascending: false }),
         admin.from("reports").select("id,title,note,report_date,created_at").eq("project_id", projectId).order("report_date", { ascending: false }),
         admin.from("project_purchases").select("id,description,amount,created_at").eq("project_id", projectId).order("created_at", { ascending: false }),
+        admin.from("project_finance_entries").select("id,entry_type,description,amount,created_at").eq("project_id", projectId).order("created_at", { ascending: false }),
       ]);
-      for (const result of [projectResult, stagesResult, expensesResult, estimatesResult, reportsResult, purchasesResult]) if (result.error) throw result.error;
+      for (const result of [projectResult, stagesResult, expensesResult, estimatesResult, reportsResult, purchasesResult, financeEntriesResult]) if (result.error) throw result.error;
       if (!projectResult.data) return json({ error: "Объект больше не существует." }, 404);
       const estimates = estimatesResult.data || [], estimateIds = estimates.map(x => x.id);
       let estimateItems: any[] = [];
@@ -87,7 +88,7 @@ Deno.serve(async (req: Request) => {
         filesByPurchase.set(file.purchase_id, list);
       }
       return json({ project: projectResult.data, stages: stagesResult.data || [], expenses: expensesResult.data || [],
-        estimates, estimateItems, purchases: purchases.map(purchase => ({ ...purchase, files: filesByPurchase.get(purchase.id) || [] })),
+        estimates, estimateItems, financeEntries: financeEntriesResult.data || [], purchases: purchases.map(purchase => ({ ...purchase, files: filesByPurchase.get(purchase.id) || [] })),
         reports: reports.map(report => ({ ...report, files: filesByReport.get(report.id) || [] })) });
     }
     if (body?.action === "revoke") {
