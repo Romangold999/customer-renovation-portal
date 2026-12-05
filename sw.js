@@ -1,4 +1,4 @@
-const CACHE_NAME = "renovation-portal-static-v3";
+const CACHE_NAME = "renovation-portal-static-v4";
 const STATIC_ASSETS = [
   "./",
   "./index.html",

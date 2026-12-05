@@ -50,11 +50,13 @@
     return { user: data.user, session: data.session, profile: await getProfile() };
   }
 
-  async function signUp(email, password, fullName) {
+  async function signUp(email, password, fullName, redirectTo) {
+    const options = { data: { full_name: String(fullName || '').trim() } };
+    if (redirectTo) options.emailRedirectTo = redirectTo;
     const { data, error } = await getClient().auth.signUp({
       email: String(email || '').trim().toLowerCase(),
       password: String(password || ''),
-      options: { data: { full_name: String(fullName || '').trim() } }
+      options
     });
     if (error) throw error;
     return { user: data.user, session: data.session, confirmationRequired: !data.session };
@@ -98,16 +100,20 @@
 
   async function createProject(project) {
     await assertMaster();
-    const user = await requireUser();
     const payload = {
-      owner_id: user.id,
       name: String(project.name || '').trim(),
       address: String(project.address || '').trim(),
-      status: 'active',
       budget: Number(project.budget || 0)
     };
     if (!payload.name) throw new Error('Укажите название объекта');
-    const { data, error } = await getClient().from('projects').insert(payload).select().single();
+    if (!Number.isFinite(payload.budget) || payload.budget < 0) {
+      throw new Error('Бюджет должен быть неотрицательным числом');
+    }
+    const { data, error } = await getClient().rpc('create_master_project', {
+      p_name: payload.name,
+      p_address: payload.address,
+      p_budget: payload.budget
+    }).single();
     if (error) throw error;
     return data;
   }
@@ -156,8 +162,14 @@
   async function createEstimate(projectId, items, notes) {
     await assertMaster();
     const db = getClient();
+    // Every project has a unique (project_id, version); always append the next version.
+    const { data: previous, error: previousError } = await db.from('estimates')
+      .select('version').eq('project_id', projectId)
+      .order('version', { ascending: false }).limit(1);
+    if (previousError) throw previousError;
+    const nextVersion = (previous && previous.length ? Number(previous[0].version) : 0) + 1;
     const { data: estimate, error } = await db.from('estimates').insert({
-      project_id: projectId, notes: String(notes || ''), status: 'draft'
+      project_id: projectId, version: nextVersion, notes: String(notes || ''), status: 'draft'
     }).select().single();
     if (error) throw error;
     const rows = (items || []).map((item, index) => ({
