@@ -15,6 +15,7 @@ test -s "$DIST/portal-cloud.js"
 test -s "$DIST/cloud-auth-ui.js"
 test -s "$DIST/customer.html"
 test -s "$DIST/customer.js"
+test -s "$DIST/assets/supabase.js"
 if find "$DIST" -type f | grep -E '(^|/)(backend|android|tests|\.git)(/|$)|\.env($|\.)'; then
   echo 'Unexpected private/development content in dist' >&2
   exit 2

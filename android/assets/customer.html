@@ -23,4 +23,19 @@
 <div class="brand-mark">Р<span>·</span></div><p class="eyebrow">РЕМОНТ РЯДОМ · КАБИНЕТ ЗАКАЗЧИКА</p>
 <h1>Загружаем ваш объект…</h1><p id="customerMessage" class="customer-muted" role="status" aria-live="polite">Проверяем персональную ссылку.</p>
 </section></main>
-<script src="supabase-config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="portal-cloud.js"></script><script src="customer.js"></script></body></html>
+<script>
+window.__customerBootTimer=setTimeout(function(){
+ const message=document.getElementById('customerMessage');
+ if(message)message.textContent='Не удалось запустить кабинет. Обновите страницу; если проблема повторится, попросите мастера проверить ссылку.';
+},12000);
+window.addEventListener('error',function(event){
+ if(event.target&&event.target.tagName==='SCRIPT'){
+  const message=document.getElementById('customerMessage');
+  if(message)message.textContent='Не загрузился компонент кабинета. Обновите страницу или попросите мастера создать новую ссылку.';
+ }
+},true);
+</script>
+<script defer src="supabase-config.js?v=20261205-1"></script>
+<script defer src="assets/supabase.js?v=20261205-1"></script>
+<script defer src="portal-cloud.js?v=20261205-1"></script>
+<script defer src="customer.js?v=20261205-1"></script></body></html>

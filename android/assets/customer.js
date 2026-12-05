@@ -32,7 +32,13 @@ function render(data){
 }
 (async function init(){
  if(!/^[0-9a-f]{32}$/i.test(code)){showError('Персональная ссылка неполная или повреждена.');return;}
- try{const data=await PortalCloud.getPublicProject(code);render(data);}
- catch(e){showError(e.message||String(e));}
+ let timeoutId;
+ try{
+  const request=PortalCloud.getPublicProject(code);
+  const timeout=new Promise((_,reject)=>{timeoutId=setTimeout(()=>reject(new Error('Сервер не ответил за 15 секунд. Проверьте подключение и попросите мастера обновить ссылку.')),15000);});
+  const data=await Promise.race([request,timeout]);
+  clearTimeout(window.__customerBootTimer);render(data);
+ }catch(e){clearTimeout(window.__customerBootTimer);showError(e.message||String(e));}
+ finally{if(timeoutId)clearTimeout(timeoutId);}
 })();
 })();

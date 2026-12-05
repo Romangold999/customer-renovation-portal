@@ -1,4 +1,4 @@
-const CACHE_NAME = "renovation-portal-static-v5";
+const CACHE_NAME = "renovation-portal-static-v6";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
@@ -10,6 +10,7 @@ const STATIC_ASSETS = [
   "./customer.html",
   "./customer.js",
   "./manifest.webmanifest",
+  "./assets/supabase.js",
   "./assets/icon.svg",
   "./assets/icon-192.png",
   "./assets/icon-512.png"
