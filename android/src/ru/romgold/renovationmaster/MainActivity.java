@@ -101,7 +101,7 @@ public class MainActivity extends Activity {
         setContentView(webView);
         // The APK is the master's native shell; authentication and data are shared
         // with the production portal instead of a stale localStorage copy.
-        webView.loadUrl("https://" + PORTAL_HOST + "/?mode=master&build=0.2.4");
+        webView.loadUrl("https://" + PORTAL_HOST + "/?mode=master&build=0.2.5");
     }
 
     @Override
