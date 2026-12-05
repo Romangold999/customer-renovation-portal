@@ -1,0 +1,72 @@
+name: Deploy renovation portal to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/deploy-github-pages.yml"
+      - "scripts/build-pages.sh"
+      - "index.html"
+      - "customer.html"
+      - "customer.js"
+      - "app.js"
+      - "cloud-auth-ui.js"
+      - "portal-cloud.js"
+      - "supabase-config.js"
+      - "styles.css"
+      - "sw.js"
+      - "manifest.webmanifest"
+      - "assets/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out production source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check JavaScript syntax
+        run: |
+          for file in app.js cloud-auth-ui.js portal-cloud.js supabase-config.js sw.js customer.js; do
+            node --check "$file"
+          done
+
+      - name: Run smoke tests
+        run: node tests/smoke.js
+
+      - name: Build static GitHub Pages site
+        run: bash scripts/build-pages.sh
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "./dist"
+
+      - name: Deploy production
+        id: deployment
+        uses: actions/deploy-pages@v4
