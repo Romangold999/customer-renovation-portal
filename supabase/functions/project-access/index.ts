@@ -39,14 +39,15 @@ Deno.serve(async (req: Request) => {
       if (accessError) throw accessError;
       if (!access) return json({ error: "Ссылка недействительна или отозвана. Попросите мастера создать новую." }, 404);
       const projectId = access.project_id;
-      const [projectResult, stagesResult, expensesResult, estimatesResult, reportsResult] = await Promise.all([
+      const [projectResult, stagesResult, expensesResult, estimatesResult, reportsResult, purchasesResult] = await Promise.all([
         admin.from("projects").select("id,name,address,status,budget,paid,start_date,target_date").eq("id", projectId).maybeSingle(),
         admin.from("stages").select("id,title,description,status,start_date,due_date,position").eq("project_id", projectId).order("position", { ascending: true }),
         admin.from("expenses").select("id,title,category,amount,expense_date,note").eq("project_id", projectId).order("expense_date", { ascending: false }),
         admin.from("estimates").select("id,version,status,notes,created_at").eq("project_id", projectId).order("version", { ascending: false }),
         admin.from("reports").select("id,title,note,report_date,created_at").eq("project_id", projectId).order("report_date", { ascending: false }),
+        admin.from("project_purchases").select("id,description,amount,created_at").eq("project_id", projectId).order("created_at", { ascending: false }),
       ]);
-      for (const result of [projectResult, stagesResult, expensesResult, estimatesResult, reportsResult]) if (result.error) throw result.error;
+      for (const result of [projectResult, stagesResult, expensesResult, estimatesResult, reportsResult, purchasesResult]) if (result.error) throw result.error;
       if (!projectResult.data) return json({ error: "Объект больше не существует." }, 404);
       const estimates = estimatesResult.data || [], estimateIds = estimates.map(x => x.id);
       let estimateItems: any[] = [];
@@ -70,8 +71,24 @@ Deno.serve(async (req: Request) => {
         list.push({ original_name: file.original_name, mime_type: file.mime_type, url: data.signedUrl });
         filesByReport.set(file.report_id, list);
       }
+      const purchases = purchasesResult.data || [], purchaseIds = purchases.map(x => x.id);
+      let purchaseFiles: any[] = [];
+      if (purchaseIds.length) {
+        const { data, error } = await admin.from("purchase_files").select("id,purchase_id,original_name,mime_type,storage_path")
+          .in("purchase_id", purchaseIds).order("created_at", { ascending: true });
+        if (error) throw error; purchaseFiles = data || [];
+      }
+      const filesByPurchase = new Map<string, any[]>();
+      for (const file of purchaseFiles) {
+        const { data, error } = await admin.storage.from("project-reports").createSignedUrl(file.storage_path, 1800);
+        if (error) throw error;
+        const list = filesByPurchase.get(file.purchase_id) || [];
+        list.push({ original_name: file.original_name, mime_type: file.mime_type, url: data.signedUrl });
+        filesByPurchase.set(file.purchase_id, list);
+      }
       return json({ project: projectResult.data, stages: stagesResult.data || [], expenses: expensesResult.data || [],
-        estimates, estimateItems, reports: reports.map(report => ({ ...report, files: filesByReport.get(report.id) || [] })) });
+        estimates, estimateItems, purchases: purchases.map(purchase => ({ ...purchase, files: filesByPurchase.get(purchase.id) || [] })),
+        reports: reports.map(report => ({ ...report, files: filesByReport.get(report.id) || [] })) });
     }
     if (body?.action === "revoke") {
       const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "").trim();
@@ -112,7 +129,14 @@ Deno.serve(async (req: Request) => {
       let paths: string[] = [];
       if (reportIds.length) {
         const { data: files, error: filesError } = await admin.from("report_files").select("storage_path").in("report_id", reportIds);
-        if (filesError) throw filesError; paths = (files || []).map(x => x.storage_path).filter(Boolean);
+        if (filesError) throw filesError; paths.push(...(files || []).map(x => x.storage_path).filter(Boolean));
+      }
+      const { data: purchases, error: purchasesError } = await admin.from("project_purchases").select("id").eq("project_id", projectId);
+      if (purchasesError) throw purchasesError;
+      const purchaseIds = (purchases || []).map(x => x.id);
+      if (purchaseIds.length) {
+        const { data: files, error: filesError } = await admin.from("purchase_files").select("storage_path").in("purchase_id", purchaseIds);
+        if (filesError) throw filesError; paths.push(...(files || []).map(x => x.storage_path).filter(Boolean));
       }
       if (paths.length) {
         const { error } = await admin.storage.from("project-reports").remove(paths);
