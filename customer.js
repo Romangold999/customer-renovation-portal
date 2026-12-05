@@ -8,9 +8,19 @@ function showError(message){
  root.innerHTML='<section class="customer-card"><div class="brand-mark">Р<span>·</span></div><p class="eyebrow">КАБИНЕТ ЗАКАЗЧИКА</p><h1>Не удалось открыть объект</h1><p class="customer-error">'+esc(message)+'</p><p class="customer-muted">Попросите мастера проверить ссылку или создать новую.</p></section>';
 }
 function render(data){
- const project=data.project,stages=data.stages||[],expenses=data.expenses||[],estimates=data.estimates||[],items=data.estimateItems||[],reports=data.reports||[],purchases=data.purchases||[];
+ const project=data.project,stages=data.stages||[],expenses=data.expenses||[],estimates=data.estimates||[],items=data.estimateItems||[],reports=data.reports||[],purchases=data.purchases||[],financeEntries=data.financeEntries||[];
  const spend=expenses.reduce((sum,x)=>sum+Number(x.amount||0),0);
  const materialSpend=purchases.reduce((sum,x)=>sum+Number(x.amount||0),0);
+ const workPayments=financeEntries.filter(x=>x.entry_type==='work_payment'),materialFunding=financeEntries.filter(x=>x.entry_type==='material_funding');
+ const workReceived=workPayments.reduce((sum,x)=>sum+Number(x.amount||0),0);
+ const workSpend=expenses.filter(x=>x.category==='work').reduce((sum,x)=>sum+Number(x.amount||0),0);
+ const workCash=workReceived-workSpend,workDue=Math.max(0,Number(project.budget||0)-workReceived);
+ const materialReceived=materialFunding.reduce((sum,x)=>sum+Number(x.amount||0),0),materialBalance=materialReceived-materialSpend;
+ const rub=n=>money(n);
+ const workPaymentsHtml=workPayments.length?workPayments.map(x=>'<article class="customer-report"><div class="customer-purchase-head"><div><b>'+esc(x.description||'Поступление')+'</b><p class="customer-muted">'+new Date(x.created_at).toLocaleString('ru-RU')+'</p></div><b>'+rub(x.amount)+'</b></div></article>').join(''):'<p class="customer-muted">Поступлений пока нет.</p>';
+ const workExpenses=expenses.filter(x=>x.category==='work');
+ const workExpensesHtml=workExpenses.length?workExpenses.map(x=>'<article class="customer-report"><div class="customer-purchase-head"><div><b>'+esc(x.title)+'</b><p class="customer-muted">'+new Date(x.created_at||x.expense_date).toLocaleString('ru-RU')+'</p>'+(x.note?'<p class="customer-muted">'+esc(x.note)+'</p>':'')+'</div><b>'+rub(x.amount)+'</b></div></article>').join(''):'<p class="customer-muted">Расходов по работам пока нет.</p>';
+ const materialFundingHtml=materialFunding.length?materialFunding.map(x=>'<article class="customer-report"><div class="customer-purchase-head"><div><b>'+esc(x.description||'Пополнение')+'</b><p class="customer-muted">'+new Date(x.created_at).toLocaleString('ru-RU')+'</p></div><b>'+rub(x.amount)+'</b></div></article>').join(''):'<p class="customer-muted">Пополнений пока нет.</p>';
  const estimateHtml=estimates.length?estimates.map(x=>{
   const rows=items.filter(i=>i.estimate_id===x.id),sum=rows.reduce((n,i)=>n+Number(i.total||0),0);
   return '<article class="customer-report"><b>Версия '+esc(x.version)+' · '+esc(x.status)+'</b>'+
@@ -20,8 +30,8 @@ function render(data){
  const purchaseHtml=purchases.length?purchases.map(p=>{
   const files=p.files||[];
   const attachments=files.map(f=>{
-   if(String(f.mime_type||'').startsWith('image/'))return '<a href="'+esc(f.url)+'" target="_blank" rel="noopener"><img class="customer-photo" src="'+esc(f.url)+'" alt="'+esc(f.original_name)+'" loading="lazy" draggable="false"></a>';
-   if(f.mime_type==='application/pdf')return '<div class="customer-pdf"><iframe src="'+esc(f.url)+'#toolbar=0&navpanes=0'+'" title="'+esc(f.original_name)+'"></iframe><a href="'+esc(f.url)+'" target="_blank" rel="noopener">Открыть чек PDF</a></div>';
+   if(String(f.mime_type||'').startsWith('image/'))return '<img class="customer-photo" src="'+esc(f.url)+'" alt="'+esc(f.original_name)+'" loading="lazy" draggable="false">';
+   if(f.mime_type==='application/pdf')return '<div class="customer-pdf"><iframe src="'+esc(f.url)+'#toolbar=0&navpanes=0'+'" title="'+esc(f.original_name)+'"></iframe></div>';
    return '';
   }).join('');
   return '<article class="customer-report"><div class="customer-purchase-head"><div><b>'+esc(p.description)+'</b><p class="customer-muted">'+new Date(p.created_at).toLocaleString('ru-RU')+'</p></div><b>'+money(p.amount)+'</b></div>'+(attachments?'<div class="customer-photo-grid">'+attachments+'</div>':'<p class="customer-muted">Чек не прикреплён.</p>')+'</article>';
@@ -34,6 +44,8 @@ function render(data){
  }).join(''):'<p class="customer-muted">Фотоотчётов пока нет.</p>';
  root.innerHTML='<section class="customer-card"><div class="brand-mark">Р<span>·</span></div><p class="eyebrow">РЕМОНТ РЯДОМ · ВАШ ОБЪЕКТ</p><h1>'+esc(project.name)+'</h1><p class="customer-muted">'+esc(project.address||'Адрес не указан')+'</p>'+
   '<div class="customer-stat-grid"><div class="customer-stat"><small>Бюджет</small><b>'+money(project.budget)+'</b></div><div class="customer-stat"><small>Потрачено на материалы</small><b id="materialsCounter" data-target="'+materialSpend+'">0 ₽</b></div><div class="customer-stat"><small>Прочие расходы</small><b>'+money(spend)+'</b></div><div class="customer-stat"><small>Покупки</small><b>'+purchases.length+'</b></div></div>'+
+  '<section class="customer-section"><h2>Баланс за работы</h2><div class="customer-stat-grid"><div class="customer-stat"><small>Стоимость работ</small><b>'+money(project.budget)+'</b></div><div class="customer-stat"><small>Поступило</small><b>'+money(workReceived)+'</b></div><div class="customer-stat"><small>Потрачено</small><b>'+money(workSpend)+'</b></div><div class="customer-stat"><small>Остаток полученных денег</small><b>'+money(workCash)+'</b></div><div class="customer-stat"><small>Ещё получить</small><b>'+money(workDue)+'</b></div></div><div class="customer-progress"><div style="height:10px;background:#edf0f4;border-radius:20px;overflow:hidden"><div style="height:10px;width:'+Math.min(100,Number(project.budget)>0?workReceived/Number(project.budget)*100:0)+'%;background:#16a34a;border-radius:20px"></div></div></div><h3>Поступления от заказчика</h3>'+workPaymentsHtml+'<h3>Расходы по работам</h3>'+workExpensesHtml+'</section>'+
+  '<section class="customer-section"><h2>Баланс материалов</h2><div class="customer-stat-grid"><div class="customer-stat"><small>Всего перечислено</small><b>'+money(materialReceived)+'</b></div><div class="customer-stat"><small>Потрачено</small><b>'+money(materialSpend)+'</b></div><div class="customer-stat"><small>Остаток</small><b>'+money(materialBalance)+'</b></div></div><h3>Пополнения на материалы</h3>'+materialFundingHtml+'</section>'+
   '<section class="customer-section"><h2>Этапы работ</h2>'+(stages.length?stages.map(x=>'<p><b>'+esc(x.title)+'</b> — '+esc(statusName(x.status))+(x.description?'<br><span class="customer-muted">'+esc(x.description)+'</span>':'')+'</p>').join(''):'<p class="customer-muted">Мастер пока не добавил этапы.</p>')+'</section>'+
   '<section class="customer-section"><h2>Расходы</h2>'+(expenses.length?expenses.map(x=>'<p>'+esc(x.title)+' — <b>'+money(x.amount)+'</b></p>').join(''):'<p class="customer-muted">Расходов пока нет.</p>')+'</section>'+
   '<section class="customer-section"><h2>Покупки и чеки</h2><div class="customer-material-total">'+money(materialSpend)+' потрачено на материалы</div>'+purchaseHtml+'</section>'+
