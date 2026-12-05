@@ -7,12 +7,13 @@ Project `remont-ryadom-master` (`stfeuknazjvanhbhbopp`) has the three tracked mi
 1. `001_initial_schema.sql`
 2. `002_access_codes.sql`
 3. `003_function_privileges.sql`
+4. `004_revoke_anon_table_grants.sql` — prepared but pending explicit approval; not applied
 
 Read-only verification confirmed 12 public application tables, RLS enabled on all 12, and the private `project-reports` Storage bucket. Function EXECUTE privileges and Storage object policies were also inspected. No Edge Functions have been deployed.
 
 ## Security findings still requiring action
 
-The effective privilege audit found that the PostgreSQL `anon` role has table privileges (SELECT/INSERT/UPDATE/DELETE) on most public application tables, while the corresponding RLS policies are scoped to `authenticated`. This is not evidence that anonymous users can read or change rows, because RLS remains enabled and no permissive anon policies were found; however, the grants are broader than necessary. Prepare and review a least-privilege migration to revoke table privileges from `anon` (and verify default privileges) before production. Do not apply that migration without explicit approval.
+The effective privilege audit found that PostgreSQL `anon` has table privileges (SELECT/INSERT/UPDATE/DELETE) on most public application tables, while the row policies are scoped to `authenticated`. No permissive anon RLS policies were found, so this is excessive privilege rather than proof of anonymous row access. A proposed migration, `004_revoke_anon_table_grants.sql`, now revokes anon table/sequence privileges and closes default grants for future objects created by `postgres`. It is only committed to source; it has NOT been applied to the remote database and requires explicit approval.
 
 The `project_access_codes` table has no table privileges for `anon` or `authenticated`; access is mediated by security-definer RPCs. The audited RPCs are executable by authenticated users only (apart from postgres/service_role). Trigger functions are not executable by client roles. Security-definer functions have pinned search paths.
 
