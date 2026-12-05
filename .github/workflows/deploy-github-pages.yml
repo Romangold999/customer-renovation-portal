@@ -18,6 +18,7 @@ on:
       - "sw.js"
       - "manifest.webmanifest"
       - "assets/**"
+      - "tests/smoke.js"
   workflow_dispatch:
 
 permissions:
