@@ -1,4 +1,4 @@
-const CACHE_NAME = "renovation-portal-static-v2";
+const CACHE_NAME = "renovation-portal-static-v3";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
@@ -7,6 +7,8 @@ const STATIC_ASSETS = [
   "./supabase-config.js",
   "./portal-cloud.js",
   "./cloud-auth-ui.js",
+  "./customer.html",
+  "./customer.js",
   "./manifest.webmanifest",
   "./assets/icon.svg",
   "./assets/icon-192.png",

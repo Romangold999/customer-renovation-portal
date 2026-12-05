@@ -50,11 +50,13 @@
     return { user: data.user, session: data.session, profile: await getProfile() };
   }
 
-  async function signUp(email, password, fullName) {
+  async function signUp(email, password, fullName, redirectTo) {
+    const options = { data: { full_name: String(fullName || '').trim() } };
+    if (redirectTo) options.emailRedirectTo = redirectTo;
     const { data, error } = await getClient().auth.signUp({
       email: String(email || '').trim().toLowerCase(),
       password: String(password || ''),
-      options: { data: { full_name: String(fullName || '').trim() } }
+      options
     });
     if (error) throw error;
     return { user: data.user, session: data.session, confirmationRequired: !data.session };

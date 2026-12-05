@@ -1,12 +1,14 @@
 (function(){
 'use strict';
+const pendingJoin = new URLSearchParams(window.location.search).get('join');
+if(pendingJoin){window.location.replace('/customer.html?join='+encodeURIComponent(pendingJoin)+window.location.hash);return;}
 const $=s=>document.querySelector(s);
 const login=$('#login');
 if(!login||!window.PortalCloud)return;
 const panel=document.createElement('section');
 panel.id='cloudAuthPanel';
 panel.style.cssText='margin-top:22px;padding-top:18px;border-top:1px solid #e7eaf0;text-align:left';
-panel.innerHTML='<p class="eyebrow">ОБЛАЧНЫЙ КАБИНЕТ</p><label for="cloudEmail">Электронная почта</label><input id="cloudEmail" type="email" autocomplete="username" placeholder="name@example.com" style="width:100%;margin:7px 0 12px"><label for="cloudPassword">Пароль</label><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="Не менее 8 символов" style="width:100%;margin:7px 0 12px"><label for="cloudCode">Код объекта (для заказчика)</label><input id="cloudCode" autocomplete="one-time-code" placeholder="32 символа от мастера" style="width:100%;margin:7px 0 12px"><button id="cloudSignIn" class="primary wide" type="button">Войти в облачный кабинет</button><button id="cloudSignUp" class="text-btn" type="button">Создать аккаунт заказчика</button><p id="cloudAuthMessage" class="tiny" role="status" aria-live="polite"></p>';
+panel.innerHTML='<p class="eyebrow">КАБИНЕТ МАСТЕРА</p><label for="cloudEmail">Электронная почта мастера</label><input id="cloudEmail" type="email" autocomplete="username" placeholder="name@example.com" style="width:100%;margin:7px 0 12px"><label for="cloudPassword">Пароль</label><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="Ваш пароль" style="width:100%;margin:7px 0 12px"><button id="cloudSignIn" class="primary wide" type="button">Войти в кабинет мастера</button><p id="cloudAuthMessage" class="tiny" role="status" aria-live="polite"></p>';
 const card=login.querySelector('.login-card');
 card.insertBefore(panel,card.querySelector('#demoBtn'));
 const msg=t=>$('#cloudAuthMessage').textContent=t;
@@ -25,9 +27,9 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 async function openMaster(profile){
  currentProfile=profile;
  const projects=await PortalCloud.listProjects();
- const body=shell('Кабинет мастера','<p>Вход выполнен: '+esc(profile.email)+'</p><section class="panel" style="padding:18px;margin:18px 0"><h2>Новый объект</h2><form id="cloudProjectForm" class="master-form"><label>Название объекта<input name="name" required></label><label>Адрес<input name="address"></label><label>Бюджет, ₽<input name="budget" type="number" min="0" step="1" value="0"></label><button type="submit">Создать объект</button></form></section><section class="panel" style="padding:18px"><h2>Мои объекты</h2><div id="cloudProjects">'+(projects.length?projects.map(p=>'<article style="padding:12px 0;border-bottom:1px solid #e8ebf0"><b>'+esc(p.name)+'</b><p>'+esc(p.address||'Адрес не указан')+'</p><button type="button" data-manage-project="'+esc(p.id)+'">Управлять объектом</button> <button type="button" data-code-project="'+esc(p.id)+'">Выдать код заказчику</button><p data-code-result="'+esc(p.id)+'"></p></article>').join(''):'<p>Объектов пока нет.</p>')+'</div></section>');
+ const body=shell('Кабинет мастера','<p>Вход выполнен: '+esc(profile.email)+'</p><section class="panel" style="padding:18px;margin:18px 0"><h2>Новый объект</h2><form id="cloudProjectForm" class="master-form"><label>Название объекта<input name="name" required></label><label>Адрес<input name="address"></label><label>Бюджет, ₽<input name="budget" type="number" min="0" step="1" value="0"></label><button type="submit">Создать объект</button></form></section><section class="panel" style="padding:18px"><h2>Мои объекты</h2><div id="cloudProjects">'+(projects.length?projects.map(p=>'<article style="padding:12px 0;border-bottom:1px solid #e8ebf0"><b>'+esc(p.name)+'</b><p>'+esc(p.address||'Адрес не указан')+'</p><button type="button" data-manage-project="'+esc(p.id)+'">Управлять объектом</button> <button type="button" data-code-project="'+esc(p.id)+'">Создать ссылку заказчику</button><p data-code-result="'+esc(p.id)+'"></p></article>').join(''):'<p>Объектов пока нет.</p>')+'</div></section>');
  body.querySelector('#cloudProjectForm').onsubmit=async e=>{e.preventDefault();if(e.target.dataset.submitting==='1')return;e.target.dataset.submitting='1';const submit=e.target.querySelector('button[type="submit"]');if(submit){submit.disabled=true;submit.textContent='Создаём…'}const f=new FormData(e.target);try{await PortalCloud.createProject({name:f.get('name'),address:f.get('address'),budget:f.get('budget')});await openMaster(profile)}catch(err){e.target.dataset.submitting='0';if(submit){submit.disabled=false;submit.textContent='Создать объект'}alert(err.message||String(err))}};
- body.querySelectorAll('[data-code-project]').forEach(btn=>btn.onclick=async()=>{const out=body.querySelector('[data-code-result="'+btn.dataset.codeProject+'"]');btn.disabled=true;try{const code=await PortalCloud.createAccessCode(btn.dataset.codeProject);out.textContent='Код для передачи заказчику: '+code+' (показывается один раз)'}catch(err){out.textContent=err.message||String(err)}finally{btn.disabled=false}});
+ body.querySelectorAll('[data-code-project]').forEach(btn=>btn.onclick=async()=>{const out=body.querySelector('[data-code-result="'+btn.dataset.codeProject+'"]');btn.disabled=true;out.textContent='Создаём персональную ссылку…';try{const code=await PortalCloud.createAccessCode(btn.dataset.codeProject);const link=new URL('/customer.html?join='+encodeURIComponent(code),window.location.origin).href;out.innerHTML='<div style="padding:12px 0"><b>Персональная ссылка готова</b><p style="font-size:12px;overflow-wrap:anywhere;margin:8px 0"><a href="'+esc(link)+'" target="_blank" rel="noopener">'+esc(link)+'</a></p><button type="button" data-copy-customer-link>Скопировать ссылку</button><span data-copy-status style="font-size:11px;margin-left:8px"></span><p style="font-size:11px;color:#7b8798;margin:8px 0 0">Заказчику достаточно открыть ссылку, создать аккаунт или войти — объект подключится автоматически. Код отдельно отправлять не нужно.</p></div>';const copy=out.querySelector('[data-copy-customer-link]');copy.onclick=async()=>{const status=out.querySelector('[data-copy-status]');try{await navigator.clipboard.writeText(link);status.textContent='Ссылка скопирована'}catch(e){const input=document.createElement('textarea');input.value=link;input.style.position='fixed';input.style.opacity='0';document.body.appendChild(input);input.select();const ok=document.execCommand('copy');input.remove();status.textContent=ok?'Ссылка скопирована':'Не удалось скопировать — выдели ссылку выше'}}}catch(err){out.textContent=err.message||String(err)}finally{btn.disabled=false}});
  body.querySelectorAll('[data-manage-project]').forEach(btn=>btn.onclick=()=>openMasterProject(profile,btn.dataset.manageProject));
 }
 async function openMasterProject(profile,projectId){
@@ -62,28 +64,17 @@ async function openCustomer(profile,project){
  }));
  const body=shell(project.name,'<p>'+esc(project.address||'')+' · '+esc(profile.email)+'</p><div class="grid stats"><div class="stat"><div class="stat-head">Бюджет</div><strong>'+Number(project.budget||0).toLocaleString('ru-RU')+' ₽</strong></div><div class="stat"><div class="stat-head">Расходы</div><strong>'+expenses.reduce((s,x)=>s+Number(x.amount||0),0).toLocaleString('ru-RU')+' ₽</strong></div><div class="stat"><div class="stat-head">Этапы</div><strong>'+stages.length+'</strong></div></div><section class="panel" style="padding:18px;margin:16px 0"><h2>Этапы работ</h2>'+(stages.length?stages.map(x=>'<p><b>'+esc(x.title)+'</b> — '+esc(x.status)+'</p>').join(''):'<p>Мастер пока не добавил этапы.</p>')+'</section><section class="panel" style="padding:18px;margin:16px 0"><h2>Расходы</h2>'+(expenses.length?expenses.map(x=>'<p>'+esc(x.title)+' — '+Number(x.amount).toLocaleString('ru-RU')+' ₽</p>').join(''):'<p>Расходов пока нет.</p>')+'</section><section class="panel" style="padding:18px;margin:16px 0"><h2>Сметы</h2>'+(estimates.length?estimates.map(x=>{const rows=estimateItems.filter(i=>i.estimate_id===x.id);const sum=rows.reduce((n,i)=>n+Number(i.total||0),0);return '<article style="padding:10px 0;border-bottom:1px solid #e8ebf0"><b>Версия '+x.version+' — '+esc(x.status)+'</b>'+(rows.length?rows.map(i=>'<p>'+esc(i.title)+' · '+Number(i.quantity).toLocaleString('ru-RU')+' '+esc(i.unit)+' × '+Number(i.unit_price).toLocaleString('ru-RU')+' ₽ = '+Number(i.total).toLocaleString('ru-RU')+' ₽</p>').join(''):'<p>Позиции пока не добавлены.</p>')+'<strong>Итого: '+sum.toLocaleString('ru-RU')+' ₽</strong></article>'}).join(''):'<p>Смета пока не добавлена.</p>')+'</section><section class="panel" style="padding:18px;margin:16px 0"><h2>Фотоотчёты</h2>'+(reportDetails.length?reportDetails.map(x=>'<article style="padding:10px 0;border-bottom:1px solid #e8ebf0"><b>'+esc(x.report.title)+'</b><p>'+esc(x.report.note)+'</p>'+(x.links.length?x.links.map(y=>'<p><a href="'+esc(y.url)+'" target="_blank" rel="noopener">'+esc(y.file.original_name)+'</a></p>').join(''):'<p>В этом отчёте нет прикреплённых файлов.</p>')+'</article>').join(''):'<p>Фотоотчётов пока нет.</p>')+'</section>');
 }
-async function auth(signUp){
+async function auth(){
  const email=value('#cloudEmail'),password=value('#cloudPassword');
- if(!email||!password){msg('Введите электронную почту и пароль.');return}
- if(password.length<8){msg('Пароль должен содержать не менее 8 символов.');return}
- $('#cloudSignIn').disabled=true;$('#cloudSignUp').disabled=true;
+ if(!email||!password){msg('Введите почту и пароль мастера.');return}
+ $('#cloudSignIn').disabled=true;
  try{
-  if(signUp){const r=await PortalCloud.signUp(email,password,'');if(r.confirmationRequired){msg('Аккаунт создан. Подтвердите почту по письму, затем войдите.');return}}
-  else await PortalCloud.signIn(email,password);
+  await PortalCloud.signIn(email,password);
   const profile=await PortalCloud.getProfile();
-  if(profile.role==='master'){await openMaster(profile);return}
-  const code=value('#cloudCode');
-  if(!code){
-   const projects=await PortalCloud.listProjects();
-   if(projects.length===1){await openCustomer(profile,projects[0]);return}
-   msg(projects.length>1?'Аккаунт авторизован. Введите код нужного объекта.':'Аккаунт заказчика авторизован. Введите выданный мастером код из 32 символов.');
-   return;
-  }
-  const project=await PortalCloud.claimAccessCode(code);
-  await openCustomer(profile,project);
+  if(profile.role!=='master'){await PortalCloud.signOut();msg('Это отдельная страница мастера. Заказчик входит только по персональной ссылке от мастера.');return}
+  await openMaster(profile);
  }catch(e){msg(e.message||String(e))}
- finally{$('#cloudSignIn').disabled=false;$('#cloudSignUp').disabled=false}
+ finally{$('#cloudSignIn').disabled=false}
 }
-$('#cloudSignIn').onclick=()=>auth(false);
-$('#cloudSignUp').onclick=()=>auth(true);
+$('#cloudSignIn').onclick=auth;
 })();
