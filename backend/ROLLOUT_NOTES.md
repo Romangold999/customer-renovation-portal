@@ -2,18 +2,18 @@
 
 ## Remote Supabase state (verified 2026-12-05)
 
-Project `remont-ryadom-master` (`stfeuknazjvanhbhbopp`) has the three tracked migrations applied:
+Project `remont-ryadom-master` (`stfeuknazjvanhbhbopp`) has four migrations applied:
 
 1. `001_initial_schema.sql`
 2. `002_access_codes.sql`
 3. `003_function_privileges.sql`
-4. `004_revoke_anon_table_grants.sql` — prepared but pending explicit approval; not applied
+4. `20261205112642_revoke_anon_table_grants.sql`
 
 Read-only verification confirmed 12 public application tables, RLS enabled on all 12, and the private `project-reports` Storage bucket. Function EXECUTE privileges and Storage object policies were also inspected. No Edge Functions have been deployed.
 
 ## Security findings still requiring action
 
-The effective privilege audit found that PostgreSQL `anon` has table privileges (SELECT/INSERT/UPDATE/DELETE) on most public application tables, while the row policies are scoped to `authenticated`. No permissive anon RLS policies were found, so this is excessive privilege rather than proof of anonymous row access. A proposed migration, `004_revoke_anon_table_grants.sql`, now revokes anon table/sequence privileges and closes default grants for future objects created by `postgres`. It is only committed to source; it has NOT been applied to the remote database and requires explicit approval.
+The effective privilege audit found that PostgreSQL `anon` had table privileges (SELECT/INSERT/UPDATE/DELETE) on most public application tables, while the row policies were scoped to `authenticated`. No permissive anon RLS policies were found, so this was excessive privilege rather than proof of anonymous row access. Migration `20261205112642_revoke_anon_table_grants.sql` has now been applied through the Supabase Management API and recorded in migration history. It revokes anon table/sequence privileges and closes default grants for future objects created by `postgres`.
 
 The `project_access_codes` table has no table privileges for `anon` or `authenticated`; access is mediated by security-definer RPCs. The audited RPCs are executable by authenticated users only (apart from postgres/service_role). Trigger functions are not executable by client roles. Security-definer functions have pinned search paths.
 
@@ -27,7 +27,7 @@ The original demo interface remains separate and localStorage-based. The cloud U
 
 ## Remaining before production
 
-- Review and explicitly approve a least-privilege migration for the excessive `anon` table grants; do not make a remote change without approval.
+- Verify effective `anon` and `authenticated` table privileges after migration 004; confirm RLS remains enabled on all application tables.
 - Register the intended master account, then assign its `profiles.role = 'master'` through a trusted administrator path after verifying the exact auth user. There is intentionally no client-side role-escalation or public bootstrap RPC.
 - Configure and test Supabase Auth email confirmation and redirect URLs for the actual portal origin.
 - Test separate master and customer accounts/devices, including RLS, access-code expiry/revocation, estimate visibility, and private signed photo access.
