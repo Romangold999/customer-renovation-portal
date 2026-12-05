@@ -6,6 +6,7 @@ const STATIC_ASSETS = [
   "./app.js",
   "./supabase-config.js",
   "./portal-cloud.js",
+  "./cloud-auth-ui.js",
   "./manifest.webmanifest",
   "./assets/icon.svg",
   "./assets/icon-192.png",
