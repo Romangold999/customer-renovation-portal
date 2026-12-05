@@ -188,6 +188,16 @@
     return data;
   }
 
+  async function updateProjectWorkTotal(projectId, amount) {
+    await assertMaster();
+    const value = Number(amount);
+    if (!Number.isFinite(value) || value < 0) throw new Error('Стоимость работ должна быть неотрицательной');
+    const { data, error } = await getClient().from('projects')
+      .update({ budget: value }).eq('id', projectId).select('id,budget').single();
+    if (error) throw error;
+    return data;
+  }
+
   async function createFinanceEntry(projectId, entryType, description, amount) {
     await assertMaster();
     if (!['work_payment','material_funding'].includes(entryType)) throw new Error('Неизвестный тип финансовой операции');
@@ -398,6 +408,6 @@
   window.PortalCloud = Object.freeze({
     getClient, getProfile, signIn, signUp, signOut, requireUser,
     claimAccessCode, listProjects, getProject, createProject, createAccessCode, getPublicProject, revokeProjectLink, deleteProject,
-    listProjectRows, addStage, updateStage, addExpense, createEstimate, listEstimateItems, createReport, listReportFiles, signedReportUrl, createPurchase, listPurchaseFiles, signedPurchaseUrl, deletePurchase, createFinanceEntry, deleteFinanceEntry
+    listProjectRows, addStage, updateStage, addExpense, createEstimate, listEstimateItems, createReport, listReportFiles, signedReportUrl, createPurchase, listPurchaseFiles, signedPurchaseUrl, deletePurchase, createFinanceEntry, deleteFinanceEntry, updateProjectWorkTotal
   });
 })();
