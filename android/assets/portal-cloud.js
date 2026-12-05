@@ -166,11 +166,17 @@
       quantity: Number(item.quantity || 1), unit_price: Number(item.unit_price || 0),
       position: index, status: item.status || 'planned'
     }));
-    if (rows.length) {
-      const result = await db.from('estimate_items').insert(rows);
-      if (result.error) throw result.error;
+    try {
+      if (rows.length) {
+        const result = await db.from('estimate_items').insert(rows);
+        if (result.error) throw result.error;
+      }
+      return estimate;
+    } catch (error) {
+      // Avoid leaving an empty/incomplete estimate if its line items fail to save.
+      await db.from('estimates').delete().eq('id', estimate.id);
+      throw error;
     }
-    return estimate;
   }
 
   async function createReport(projectId, title, note, files) {
