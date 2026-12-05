@@ -13,9 +13,9 @@ Read-only verification confirmed 12 public application tables, RLS enabled on al
 
 ## Security findings still requiring action
 
-The effective privilege audit found that PostgreSQL `anon` had table privileges (SELECT/INSERT/UPDATE/DELETE) on most public application tables, while the row policies were scoped to `authenticated`. No permissive anon RLS policies were found, so this was excessive privilege rather than proof of anonymous row access. Migration `20261205112642_revoke_anon_table_grants.sql` has now been applied through the Supabase Management API and recorded in migration history. It revokes anon table/sequence privileges and closes default grants for future objects created by `postgres`.
+The effective privilege audit found that PostgreSQL `anon` had table privileges (SELECT/INSERT/UPDATE/DELETE) on most public application tables, while the row policies were scoped to `authenticated`. No permissive anon RLS policies were found, so this was excessive privilege rather than proof of anonymous row access. Migration `20261205112642_revoke_anon_table_grants.sql` has been applied through the Supabase Management API and recorded in migration history. Verification confirms `anon` has no SELECT/INSERT/UPDATE/DELETE rights on any of the 12 application tables and no privileges on the application sequence; RLS remains enabled on all 12 tables. `authenticated` table grants remain unchanged, except `project_access_codes`, which remains closed to direct table access. The migration closes future table/sequence defaults for objects created by `postgres`.
 
-The `project_access_codes` table has no table privileges for `anon` or `authenticated`; access is mediated by security-definer RPCs. The audited RPCs are executable by authenticated users only (apart from postgres/service_role). Trigger functions are not executable by client roles. Security-definer functions have pinned search paths.
+The `project_access_codes` table has no table privileges for `anon` or `authenticated`; access is mediated by security-definer RPCs. The audited application RPCs are executable by authenticated users only (apart from postgres/service_role); trigger functions are not executable by client roles. Security-definer functions have pinned search paths. However, the default ACL audit found that future public functions created by `postgres` would automatically receive EXECUTE for both `anon` and `authenticated`. Existing application functions are currently safe, but this default should be tightened. A proposed migration, `005_revoke_anon_default_function_execute.sql`, now revokes those future default grants; it is committed to source but NOT applied to the remote database and requires separate explicit approval. Platform default ACL entries belonging to `supabase_admin` and system schemas were left untouched; the 12 application tables are owned by `postgres`.
 
 ## Client source integration
 
@@ -27,7 +27,7 @@ The original demo interface remains separate and localStorage-based. The cloud U
 
 ## Remaining before production
 
-- Verify effective `anon` and `authenticated` table privileges after migration 004; confirm RLS remains enabled on all application tables.
+- Explicitly approve and apply `005_revoke_anon_default_function_execute.sql` to prevent future public RPCs created by `postgres` from receiving automatic client EXECUTE grants.
 - Register the intended master account, then assign its `profiles.role = 'master'` through a trusted administrator path after verifying the exact auth user. There is intentionally no client-side role-escalation or public bootstrap RPC.
 - Configure and test Supabase Auth email confirmation and redirect URLs for the actual portal origin.
 - Test separate master and customer accounts/devices, including RLS, access-code expiry/revocation, estimate visibility, and private signed photo access.
