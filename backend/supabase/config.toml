@@ -1,0 +1,2 @@
+[functions.create-project-invitation]
+verify_jwt = true

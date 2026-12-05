@@ -1,0 +1,17 @@
+android/build/
+*.keystore
+.env
+.env.*
+!.env.example
+server.log
+tunnel.log
+*.bak-*
+.DS_Store
+
+# Local dependencies, Supabase CLI state and generated artifacts
+node_modules/
+supabase/.temp/
+backend/supabase/.temp/
+server.pid
+*.apk
+*.idsig
