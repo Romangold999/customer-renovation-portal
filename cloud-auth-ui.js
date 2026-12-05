@@ -73,7 +73,12 @@ async function auth(signUp){
   const profile=await PortalCloud.getProfile();
   if(profile.role==='master'){await openMaster(profile);return}
   const code=value('#cloudCode');
-  if(!code){msg('Аккаунт заказчика авторизован. Введите выданный мастером код из 32 символов.');return}
+  if(!code){
+   const projects=await PortalCloud.listProjects();
+   if(projects.length===1){await openCustomer(profile,projects[0]);return}
+   msg(projects.length>1?'Аккаунт авторизован. Введите код нужного объекта.':'Аккаунт заказчика авторизован. Введите выданный мастером код из 32 символов.');
+   return;
+  }
   const project=await PortalCloud.claimAccessCode(code);
   await openCustomer(profile,project);
  }catch(e){msg(e.message||String(e))}
