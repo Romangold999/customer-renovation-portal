@@ -51,7 +51,7 @@ const portalCloudSource=fs.readFileSync(path.join(__dirname,"..","portal-cloud.j
 assert(portalCloudSource.includes("rpc('create_master_project'"),"cloud project creation must use the master-only RPC");
 assert(!portalCloudSource.includes(".from('projects').insert(payload)"),"cloud project creation must not insert directly from the client");
 const androidSource=fs.readFileSync(path.join(__dirname,"..","android","src","ru","romgold","renovationmaster","MainActivity.java"),"utf8");
-assert(androidSource.includes('https://" + PORTAL_HOST + "/?mode=master'),"master APK must load the cloud portal");
+assert(androidSource.includes('https://" + PORTAL_HOST + PORTAL_PATH + "?mode=master'),"master APK must load the GitHub Pages cloud portal");
 assert(!androidSource.includes("view.evaluateJavascript"),"master APK must not bypass cloud authentication");
 console.log("SMOKE_TEST_OK");
 console.log("projects=2 stages=1 expenses=1 estimate_items=1 report_files=2 customer_access_code=6_digits");
