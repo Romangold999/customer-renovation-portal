@@ -1,72 +1,67 @@
 # Ремонт рядом — портал ремонта
 
-Отдельный проект. Существующее мини-приложение в Max не изменяется.
-
-## Production и публикация
+## Production
 
 - Рабочий сайт: https://romangold999.github.io/customer-renovation-portal/
-- Хостинг: GitHub Pages (публикация через GitHub Actions).
-- Репозиторий: https://github.com/Romangold999/customer-renovation-portal
-- Production-ветка: main.
-- Публикация автоматическая: push фронтенд-изменений в main запускает .github/workflows/deploy-github-pages.yml; готовый статический сайт публикуется через GitHub Pages.
-- Команда сборки: bash scripts/build-pages.sh.
-- Каталог публикации: dist/.
-- GitHub Actions workflow .github/workflows/validate-netlify-build.yml проверяет синтаксис JavaScript, smoke-тесты и сборку Pages на push и pull request.
+- Хостинг интерфейса: GitHub Pages.
+- Исходный репозиторий: https://github.com/Romangold999/customer-renovation-portal
+- Ветка исходников: `main`.
+- Публикация: GitHub Actions workflow `.github/workflows/deploy-github-pages.yml`.
+- Проверки: `.github/workflows/validate-github-pages-build.yml`.
+- Сборка статического сайта: `bash scripts/build-pages.sh`.
+- Каталог публикации: `dist/`.
 
-Не публикуйте вручную из подготовительных веток. Изменения для production сначала должны попасть в main.
+Каждый push изменений frontend-файлов в `main` запускает сборку и публикацию GitHub Pages. Workflow публикует только статический frontend: HTML, CSS, JavaScript, manifest, service worker и assets. Android-проект, тесты, SQL и backend-код в Pages artifact не попадают.
 
-## Что реализовано
+## Архитектура
 
-- Клиентский веб-интерфейс в графитово-золотой теме.
-- PWA-оболочка и кеш статических файлов.
-- Кабинет мастера: объекты и заказчики, этапы, расходы, сметы и фотоотчёты.
-- Облачная авторизация по электронной почте и паролю.
-- Роли профилей: мастер и заказчик.
-- Выдача мастером одноразового кода доступа к объекту и привязка аккаунта заказчика через RPC.
-- Загрузка фотографий отчёта в приватное хранилище Supabase и выдача временных подписанных ссылок.
-- Локальный демонстрационный режим сохранён отдельно от облачного кабинета.
-- Android APK мастера использует ту же облачную авторизацию и данные, что и production-сайт; клиентский доступ остаётся в браузере.
-- Создание проектов выполняется через защищённую RPC-функцию `create_master_project`; проверка роли `master` выполняется на стороне БД.
+- **GitHub Pages** — раздаёт веб-интерфейс мастера и страницу заказчика.
+- **Supabase** — остаётся backend: Auth, PostgreSQL, RLS, Storage и Edge Functions.
+- **Android APK** — WebView-оболочка мастера, открывающая тот же GitHub Pages URL и использующая ту же облачную базу.
+- **GitHub Actions** — проверяет код, собирает сайт и публикует его.
 
-## Облачная архитектура
+GitHub Pages не выполняет серверный код. Все защищённые операции, права доступа, подписи ссылок на файлы и работа с базой остаются на стороне Supabase.
 
-Frontend подключён к Supabase через supabase-config.js с публичным publishable key. Клиентские операции находятся в portal-cloud.js, интерфейс входа и кабинетов — в cloud-auth-ui.js.
+## Frontend
 
-Текущее состояние инфраструктуры:
+Основные файлы:
+- `index.html`, `app.js` — кабинет мастера.
+- `cloud-auth-ui.js`, `portal-cloud.js` — облачная авторизация и операции с проектами.
+- `customer.html`, `customer.js` — персональная страница заказчика.
+- `styles.css` — интерфейс.
+- `supabase-config.js`, `assets/supabase.js` — подключение Supabase.
+- `manifest.webmanifest`, `sw.js` — PWA и кеширование.
 
-- Применены миграции `001`, `002`, `003`, `20261205112642`, `20261205113839` и `20261205172522`.
-- RLS включён на 12 таблицах.
-- Прямые grants для роли `anon` отозваны.
-- Bucket `project-reports` приватный.
-- Создание проекта разрешено только мастеру; RPC проверяет `auth.uid()` и `profiles.role` и не доступна роли `anon`.
-- Секретный service_role key не должен попадать во frontend, Git или сборку dist/.
-
-Наличие подключённого Supabase и опубликованного сайта не заменяет проверку полного пользовательского сценария. Перед реальным запуском нужно отдельно протестировать регистрацию, подтверждение почты, роли, вход мастера и заказчика, коды доступа, RLS и загрузку/просмотр фотографий на тестовых аккаунтах.
-
-## Локальный режим
-
-Старый демонстрационный режим использует localStorage; его данные изолированы по браузеру или установке APK и сами по себе не синхронизируются между устройствами. Для совместной работы мастера и заказчика предназначен облачный кабинет.
+Публичный frontend использует только Supabase publishable/anon key. Service-role key и другие серверные секреты нельзя помещать в frontend, Pages artifact или Git.
 
 ## Сборка и проверки
 
 Локальная сборка:
 
-    bash scripts/build-netlify.sh
+    bash scripts/build-pages.sh
 
 Проверка синтаксиса JavaScript:
 
-    for file in app.js cloud-auth-ui.js portal-cloud.js supabase-config.js sw.js; do
+    for file in app.js cloud-auth-ui.js portal-cloud.js supabase-config.js sw.js customer.js; do
       node --check "$file"
     done
 
-Проверки smoke-тестов:
+Smoke-тесты:
 
     node tests/smoke.js
 
 ## Android
 
-Исходники WebView-оболочки находятся в `android/`. APK открывает production URL `https://customer-renovation-portal.netlify.app/?mode=master`, не обходит облачный вход и использует общую Supabase-сессию/базу. Для внутренней debug-сборки предусмотрен GitHub Actions workflow `.github/workflows/build-android-master.yml`; результат публикуется как artifact `renovation-master-debug`. APK подписан debug-ключом и предназначен для внутреннего тестирования.
+Исходники WebView-оболочки находятся в `android/`. APK открывает production URL:
 
-## Структура backend
+    https://romangold999.github.io/customer-renovation-portal/?mode=master
 
-SQL-миграции и связанные материалы Supabase находятся в backend/supabase/. Не применяйте неприменённые миграции и не меняйте Auth, RLS, ключи или настройки проекта без отдельной проверки и согласования.
+Workflow `.github/workflows/build-android-master.yml` собирает debug APK и публикует artifact `renovation-master-debug` на 14 дней. APK предназначен для внутреннего тестирования и подписан debug-ключом.
+
+## Supabase
+
+Supabase project ref: `stfeuknazjvanhbhbopp`.
+
+Миграции и Edge Functions хранятся в `supabase/` и `backend/`. Публикация frontend через GitHub Pages не меняет базу, пользователей, RLS, Storage или функции Supabase.
+
+Перед реальным запуском отдельно проверяйте пользовательские сценарии мастера и заказчика, права RLS, создание и отзыв ссылок, загрузку файлов и финансовые операции.
