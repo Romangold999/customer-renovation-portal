@@ -15,3 +15,6 @@ backend/supabase/.temp/
 server.pid
 *.apk
 *.idsig
+
+# Netlify generated static output
+/dist/
