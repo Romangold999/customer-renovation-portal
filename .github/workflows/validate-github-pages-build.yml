@@ -1,0 +1,53 @@
+name: Validate GitHub Pages production build
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Build and validate static portal
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check JavaScript syntax
+        run: |
+          for file in app.js cloud-auth-ui.js portal-cloud.js supabase-config.js sw.js customer.js; do
+            node --check "$file"
+          done
+
+      - name: Run smoke tests
+        run: node tests/smoke.js
+
+      - name: Build GitHub Pages publish directory
+        run: bash scripts/build-pages.sh
+
+      - name: Verify deployment files
+        run: |
+          test -s dist/index.html
+          test -s dist/customer.html
+          test -s dist/customer.js
+          test -s dist/app.js
+          test -s dist/cloud-auth-ui.js
+          test -s dist/portal-cloud.js
+          test -s dist/supabase-config.js
+          test -s dist/styles.css
+          test -s dist/sw.js
+          test -s dist/manifest.webmanifest
+          test -s dist/assets/supabase.js
+          test -f dist/.nojekyll
