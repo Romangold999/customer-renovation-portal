@@ -4,14 +4,14 @@
 
 ## Production и публикация
 
-- Рабочий сайт: https://customer-renovation-portal.netlify.app
-- Хостинг: Netlify, тариф Free.
+- Рабочий сайт: https://romangold999.github.io/customer-renovation-portal/
+- Хостинг: GitHub Pages (публикация через GitHub Actions).
 - Репозиторий: https://github.com/Romangold999/customer-renovation-portal
 - Production-ветка: main.
-- Публикация автоматическая: push в main запускает Netlify через GitHub webhook.
-- Команда сборки: bash scripts/build-netlify.sh.
+- Публикация автоматическая: push фронтенд-изменений в main запускает .github/workflows/deploy-github-pages.yml; готовый статический сайт публикуется через GitHub Pages.
+- Команда сборки: bash scripts/build-pages.sh.
 - Каталог публикации: dist/.
-- GitHub Actions workflow .github/workflows/validate-netlify-build.yml проверяет синтаксис JavaScript и собирает статический каталог на push и pull request.
+- GitHub Actions workflow .github/workflows/validate-netlify-build.yml проверяет синтаксис JavaScript, smoke-тесты и сборку Pages на push и pull request.
 
 Не публикуйте вручную из подготовительных веток. Изменения для production сначала должны попасть в main.
 
