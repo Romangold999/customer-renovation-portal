@@ -1,36 +1,34 @@
 # Backend rollout notes
 
-## Current state
+## Remote Supabase state (verified 2026-12-05)
 
-The Supabase project exists, but its remote database is still empty: no application tables, migrations, storage buckets, or deployed Edge Functions were found during the read-only inspection on 2026-12-05. The portal UI still runs on per-device localStorage. Do not treat the presence of `supabase-config.js` as a completed integration.
+Project `remont-ryadom-master` (`stfeuknazjvanhbhbopp`) has the three tracked migrations applied:
 
-## SQL application order
+1. `001_initial_schema.sql`
+2. `002_access_codes.sql`
+3. `003_function_privileges.sql`
 
-For a fresh project, apply these files in order in the Supabase SQL Editor:
+Read-only verification confirmed 12 public application tables, RLS enabled on all 12, and the private `project-reports` Storage bucket. Function EXECUTE privileges and Storage object policies were also inspected. No Edge Functions have been deployed.
 
-1. `backend/supabase/schema.sql`
-2. `backend/supabase/002_access_codes.sql`
-3. `backend/supabase/migrations/003_function_privileges.sql`
+## Security findings still requiring action
 
-The third file tightens EXECUTE privileges after all functions exist. It is not a substitute for reviewing RLS policies or testing with separate master and customer accounts.
+The effective privilege audit found that the PostgreSQL `anon` role has table privileges (SELECT/INSERT/UPDATE/DELETE) on most public application tables, while the corresponding RLS policies are scoped to `authenticated`. This is not evidence that anonymous users can read or change rows, because RLS remains enabled and no permissive anon policies were found; however, the grants are broader than necessary. Prepare and review a least-privilege migration to revoke table privileges from `anon` (and verify default privileges) before production. Do not apply that migration without explicit approval.
 
-## First master account
+The `project_access_codes` table has no table privileges for `anon` or `authenticated`; access is mediated by security-definer RPCs. The audited RPCs are executable by authenticated users only (apart from postgres/service_role). Trigger functions are not executable by client roles. Security-definer functions have pinned search paths.
 
-New profiles are created with role `customer`. The current SQL deliberately has no public/client-side role-escalation or bootstrap RPC. After the intended master account has signed up, assign `profiles.role = 'master'` once through a trusted administrator path (for example, the Supabase SQL Editor after verifying the exact auth user). Never let the browser set its own role and never put the service-role key in the app.
+## Client source integration
 
-## Current client integration (source code only)
+The web and Android entry points load the Supabase SDK, `portal-cloud.js`, and `cloud-auth-ui.js`. The cloud path supports email/password registration and sign-in, customer claim of a 32-character access code, master project creation, access-code issuance, stage creation/status updates, expense entry, estimate creation, and photo report uploads to the private bucket.
 
-The web and Android WebView entry pages now load the Supabase SDK, `portal-cloud.js`, and `cloud-auth-ui.js`. The cloud path supports email/password sign-up and sign-in, customer claim of a 32-character access code, master project creation, one-time code issuance, stage creation/status updates, expense entry, estimate creation, and photo report uploads to the private bucket. The customer cloud screen reads project stages, expenses, estimate headers, and report descriptions.
+The customer cloud view now retrieves estimate line items and displays calculated totals. It also retrieves report-file metadata and generates short-lived signed URLs for private photos. The Android copies of the cloud adapter and auth UI must remain byte-for-byte identical to their root counterparts.
 
-The existing demo path remains separate and localStorage-based. The cloud UI does not silently migrate demo/localStorage records into the database. The Android assets mirror the cloud scripts and config. JavaScript syntax was checked for both web and Android script sets.
+The original demo interface remains separate and localStorage-based. The cloud UI is a distinct authenticated workspace; adding the SDK and adapter does not automatically migrate demo records or make the legacy localStorage screens cloud-synced. Do not describe the portal as production-ready until both account roles have been tested end-to-end.
 
 ## Remaining before production
 
-- Apply the SQL files in Supabase only after explicit approval; remote DB is still empty.
-- Assign the intended first master profile role through a trusted administrator path after that user signs up.
-- Configure and test Supabase Auth email confirmation/redirect URLs for the actual portal origin.
-- Test two separate accounts and devices end-to-end, including RLS, code expiry/revocation, and private storage access.
-- Add customer-visible signed photo links and richer estimate item display; currently the customer view lists estimate versions and report descriptions.
+- Review and explicitly approve a least-privilege migration for the excessive `anon` table grants; do not make a remote change without approval.
+- Register the intended master account, then assign its `profiles.role = 'master'` through a trusted administrator path after verifying the exact auth user. There is intentionally no client-side role-escalation or public bootstrap RPC.
+- Configure and test Supabase Auth email confirmation and redirect URLs for the actual portal origin.
+- Test separate master and customer accounts/devices, including RLS, access-code expiry/revocation, estimate visibility, and private signed photo access.
 - Add robust loading/error/offline states and production UI polish.
-
-Keep the existing demo flow clearly separated. Do not describe the cloud path as production-ready until the remote schema is applied and the two-account tests pass.
+- Keep the demo flow clearly separated from cloud data. Never put the service-role key in browser or Android assets.
