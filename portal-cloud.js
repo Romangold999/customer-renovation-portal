@@ -98,16 +98,20 @@
 
   async function createProject(project) {
     await assertMaster();
-    const user = await requireUser();
     const payload = {
-      owner_id: user.id,
       name: String(project.name || '').trim(),
       address: String(project.address || '').trim(),
-      status: 'active',
       budget: Number(project.budget || 0)
     };
     if (!payload.name) throw new Error('Укажите название объекта');
-    const { data, error } = await getClient().from('projects').insert(payload).select().single();
+    if (!Number.isFinite(payload.budget) || payload.budget < 0) {
+      throw new Error('Бюджет должен быть неотрицательным числом');
+    }
+    const { data, error } = await getClient().rpc('create_master_project', {
+      p_name: payload.name,
+      p_address: payload.address,
+      p_budget: payload.budget
+    }).single();
     if (error) throw error;
     return data;
   }
