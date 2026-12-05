@@ -115,6 +115,6 @@ $('#masterContent').addEventListener('submit',e=>{
 
 // PWA registration and Android master-app entry point
 if(typeof window!=='undefined'){
- if(new URLSearchParams(window.location.search).get('mode')==='master' && masterLaunchButton)masterLaunchButton.click();
+ if(new URLSearchParams(window.location.search).get('mode')==='demo-master' && masterLaunchButton)masterLaunchButton.click();
  if('serviceWorker' in navigator && (location.protocol==='http:' || location.protocol==='https:'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 }
