@@ -3,6 +3,34 @@
 const pendingJoin = new URLSearchParams(window.location.search).get('join');
 if(pendingJoin){const customerUrl=new URL('customer.html',window.location.href);customerUrl.searchParams.set('join',pendingJoin);customerUrl.hash=window.location.hash;window.location.replace(customerUrl.href);return;}
 const $=s=>document.querySelector(s);
+const cloudSubmitGuardV1 = (() => {
+ document.addEventListener('submit', event => {
+  const form=event.target;
+  if(!form || !form.closest || !form.closest('#cloudWorkspace')) return;
+  event.preventDefault();
+  if(typeof form.onsubmit !== 'function') {
+   let notice=document.getElementById('cloudSubmitGuardNotice');
+   if(!notice) {
+    notice=document.createElement('p');
+    notice.id='cloudSubmitGuardNotice';
+    notice.setAttribute('role','alert');
+    notice.style.cssText='position:sticky;top:8px;z-index:9999;padding:12px;background:#fff0d8;color:#7a3d00;border:1px solid #e6a23c;border-radius:10px';
+    const root=document.getElementById('cloudWorkspaceBody')||document.getElementById('cloudWorkspace');
+    if(root) root.prepend(notice);
+   }
+   if(notice) notice.textContent='Ошибка интерфейса: обработчик формы «'+(form.id||'без ID')+'» не был подключён. Страница не будет перезагружена; данные не отправлены.';
+   console.error('[Ремонт рядом] submit handler missing',form.id);
+  }
+ }, true);
+ window.addEventListener('error', event => {
+  console.error('[Ремонт рядом] uncaught UI error',event.message,event.filename,event.lineno,event.error);
+ });
+ window.addEventListener('unhandledrejection', event => {
+  console.error('[Ремонт рядом] unhandled promise rejection',event.reason);
+ });
+ return true;
+})();
+
 const login=$('#login');
 if(!login||!window.PortalCloud)return;
 const panel=document.createElement('section');
