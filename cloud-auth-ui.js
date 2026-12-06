@@ -13,20 +13,20 @@ const card=login.querySelector('.login-card');
 card.insertBefore(panel,card.querySelector('#demoBtn'));
 const msg=t=>$('#cloudAuthMessage').textContent=t;
 const value=id=>$(id).value.trim();
-let currentProfile=null, activeProject=null;
+let currentProfile=null, activeProject=null, sessionRestorePromise=Promise.resolve();
 function hideLegacy(){login.classList.add('hidden');$('#app').classList.add('hidden');$('#masterApp').classList.add('hidden')}
 function shell(title,html){
  hideLegacy();
  let root=$('#cloudWorkspace');
  if(!root){root=document.createElement('main');root.id='cloudWorkspace';root.style.cssText='max-width:980px;margin:30px auto;padding:24px;color:var(--text,#172033)';document.body.appendChild(root)}
  root.innerHTML='<header style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><p class="eyebrow">РЕМОНТ РЯДОМ · ОБЛАКО</p><h1>'+esc(title)+'</h1></div><button id="cloudLogout" class="exit">Выйти</button></header><div id="cloudWorkspaceBody">'+html+'</div>';
- $('#cloudLogout').onclick=async()=>{try{await PortalCloud.signOut()}finally{root.remove();login.classList.remove('hidden')}};
+ $('#cloudLogout').onclick=async()=>{try{await PortalCloud.signOut()}finally{root.remove();currentProfile=null;activeProject=null;login.classList.remove('hidden')}};
  return $('#cloudWorkspaceBody');
 }
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function openMaster(profile){
- currentProfile=profile;
  const projects=await PortalCloud.listProjects();
+ currentProfile=profile;
  const body=shell('Кабинет мастера','<p>Вход выполнен: '+esc(profile.email)+'</p><section class="panel" style="padding:18px;margin:18px 0"><h2>Новый объект</h2><form id="cloudProjectForm" class="master-form"><label>Название объекта<input name="name" required></label><label>Адрес<input name="address"></label><label>Стоимость работ, ₽<input name="budget" type="number" min="0" step="1" value="0"></label><button type="submit">Создать объект</button></form></section><section class="panel" style="padding:18px"><h2>Мои объекты</h2><div id="cloudProjects">'+(projects.length?projects.map(p=>'<article style="padding:12px 0;border-bottom:1px solid #e8ebf0"><b>'+esc(p.name)+'</b><p>'+esc(p.address||'Адрес не указан')+'</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-manage-project="'+esc(p.id)+'">Управлять объектом</button><button type="button" data-delete-project="'+esc(p.id)+'" data-project-name="'+esc(p.name)+'">Удалить</button></div></article>').join(''):'<p>Объектов пока нет.</p>')+'</div></section>');
  body.querySelector('#cloudProjectForm').onsubmit=async e=>{e.preventDefault();if(e.target.dataset.submitting==='1')return;e.target.dataset.submitting='1';const submit=e.target.querySelector('button[type="submit"]');if(submit){submit.disabled=true;submit.textContent='Создаём…'}const f=new FormData(e.target);try{await PortalCloud.createProject({name:f.get('name'),address:f.get('address'),budget:f.get('budget')});await openMaster(profile)}catch(err){e.target.dataset.submitting='0';if(submit){submit.disabled=false;submit.textContent='Создать объект'}alert(err.message||String(err))}};
  body.querySelectorAll('[data-manage-project]').forEach(btn=>btn.onclick=()=>openMasterProject(profile,btn.dataset.manageProject));
@@ -98,11 +98,11 @@ async function openMasterProject(profile,projectId){
  body.querySelector('#cloudMaterialFundingForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('button');b.disabled=true;try{await PortalCloud.createFinanceEntry(projectId,'material_funding',f.get('description'),f.get('amount'));await openMasterProject(profile,projectId)}catch(err){alert(err.message||String(err));b.disabled=false}};
  body.querySelectorAll('[data-delete-finance]').forEach(btn=>btn.onclick=async()=>{if(!confirm('Удалить эту финансовую операцию?'))return;btn.disabled=true;try{await PortalCloud.deleteFinanceEntry(btn.dataset.deleteFinance);await openMasterProject(profile,projectId)}catch(err){alert(err.message||String(err));btn.disabled=false}});
  body.querySelector('#cloudExpenseForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{await PortalCloud.addExpense(projectId,{title:f.get('title'),amount:f.get('amount'),category:f.get('category'),note:f.get('note')});await openMasterProject(profile,projectId)}catch(err){alert(err.message||String(err))}};
- body.querySelector('#cloudPurchaseForm').onsubmit=async e=>{e.preventDefault();const form=e.target,button=form.querySelector('button[type="submit"]'),data=new FormData(form);button.disabled=true;button.textContent='Сохраняем покупку…';try{await PortalCloud.createPurchase(projectId,data.get('description'),data.get('amount'),form.elements.files.files);await openMasterProject(profile,projectId)}catch(err){alert(err.message||String(err));button.disabled=false;button.textContent='Добавить покупку'}};
+ body.querySelector('#cloudPurchaseForm').onsubmit=async e=>{e.preventDefault();const form=e.target,button=form.querySelector('button[type="submit"]');if(button.disabled)return;const data=new FormData(form),label=button.textContent;button.disabled=true;button.textContent='Сохраняем покупку и файлы…';try{await PortalCloud.createPurchase(projectId,data.get('description'),data.get('amount'),form.elements.files.files);await openMasterProject(profile,projectId)}catch(err){alert('Не удалось сохранить покупку: '+(err.message||String(err)))}finally{if(button.isConnected){button.disabled=false;button.textContent=label}}};
  body.querySelectorAll('[data-delete-purchase]').forEach(btn=>btn.onclick=async()=>{if(!confirm('Удалить эту покупку и прикреплённые чеки навсегда?'))return;btn.disabled=true;try{await PortalCloud.deletePurchase(btn.dataset.deletePurchase);await openMasterProject(profile,projectId)}catch(err){alert(err.message||String(err));btn.disabled=false}});
 
  body.querySelector('#cloudEstimateForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{await PortalCloud.createEstimate(projectId,[{title:f.get('title'),quantity:f.get('quantity'),unit_price:f.get('unit_price')}],'');await openMasterProject(profile,projectId)}catch(err){alert(err.message||String(err))}};
- body.querySelector('#cloudReportForm').onsubmit=async e=>{e.preventDefault();const f=e.target;const fd=new FormData(f);const button=f.querySelector('button');button.disabled=true;try{await PortalCloud.createReport(projectId,fd.get('title'),fd.get('note'),f.elements.files.files);await openMasterProject(profile,projectId)}catch(err){alert(err.message||String(err))}finally{button.disabled=false}};
+ body.querySelector('#cloudReportForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,button=form.querySelector('button[type="submit"]');if(button.disabled)return;const files=form.elements.files.files;if(!files||!files.length){alert('Выберите хотя бы одну фотографию.');return}const fd=new FormData(form),label=button.textContent;button.disabled=true;button.textContent='Загружаем фотографии…';try{await PortalCloud.createReport(projectId,fd.get('title'),fd.get('note'),files);await openMasterProject(profile,projectId)}catch(err){alert('Не удалось загрузить фотоотчёт: '+(err.message||String(err)))}finally{if(button.isConnected){button.disabled=false;button.textContent=label}}};
 }
 async function openCustomer(profile,project){
  activeProject=project;
@@ -121,6 +121,8 @@ async function openCustomer(profile,project){
  const body=shell(project.name,'<p>'+esc(project.address||'')+' · '+esc(profile.email)+'</p><div class="grid stats"><div class="stat"><div class="stat-head">Бюджет</div><strong>'+Number(project.budget||0).toLocaleString('ru-RU')+' ₽</strong></div><div class="stat"><div class="stat-head">Расходы</div><strong>'+expenses.reduce((s,x)=>s+Number(x.amount||0),0).toLocaleString('ru-RU')+' ₽</strong></div><div class="stat"><div class="stat-head">Этапы</div><strong>'+stages.length+'</strong></div></div><section class="panel" style="padding:18px;margin:16px 0"><h2>Этапы работ</h2>'+(stages.length?stages.map(x=>'<p><b>'+esc(x.title)+'</b> — '+esc(x.status)+'</p>').join(''):'<p>Мастер пока не добавил этапы.</p>')+'</section>'+workFinanceHtml+'<section class="panel" style="padding:18px;margin:16px 0"><h2>Расходы по объекту</h2>'+(expenses.length?expenses.map(x=>'<p>'+esc(x.title)+' — '+Number(x.amount).toLocaleString('ru-RU')+' ₽</p>').join(''):'<p>Расходов пока нет.</p>')+'</section><section class="panel" style="padding:18px;margin:16px 0"><h2>Сметы</h2>'+(estimates.length?estimates.map(x=>{const rows=estimateItems.filter(i=>i.estimate_id===x.id);const sum=rows.reduce((n,i)=>n+Number(i.total||0),0);return '<article style="padding:10px 0;border-bottom:1px solid #e8ebf0"><b>Версия '+x.version+' — '+esc(x.status)+'</b>'+(rows.length?rows.map(i=>'<p>'+esc(i.title)+' · '+Number(i.quantity).toLocaleString('ru-RU')+' '+esc(i.unit)+' × '+Number(i.unit_price).toLocaleString('ru-RU')+' ₽ = '+Number(i.total).toLocaleString('ru-RU')+' ₽</p>').join(''):'<p>Позиции пока не добавлены.</p>')+'<strong>Итого: '+sum.toLocaleString('ru-RU')+' ₽</strong></article>'}).join(''):'<p>Смета пока не добавлена.</p>')+'</section><section class="panel" style="padding:18px;margin:16px 0"><h2>Фотоотчёты</h2>'+(reportDetails.length?reportDetails.map(x=>'<article style="padding:10px 0;border-bottom:1px solid #e8ebf0"><b>'+esc(x.report.title)+'</b><p>'+esc(x.report.note)+'</p>'+(x.links.length?x.links.map(y=>'<p><a href="'+esc(y.url)+'" target="_blank" rel="noopener">'+esc(y.file.original_name)+'</a></p>').join(''):'<p>В этом отчёте нет прикреплённых файлов.</p>')+'</article>').join(''):'<p>Фотоотчётов пока нет.</p>')+'</section>');
 }
 async function auth(){
+ await sessionRestorePromise;
+ if(currentProfile)return;
  const email=value('#cloudEmail'),password=value('#cloudPassword');
  if(!email||!password){msg('Введите почту и пароль мастера.');return}
  $('#cloudSignIn').disabled=true;
@@ -133,4 +135,26 @@ async function auth(){
  finally{$('#cloudSignIn').disabled=false}
 }
 $('#cloudSignIn').onclick=auth;
+
+// Recover the persisted Supabase session when WebView reloads after the Android
+// file picker or the operating system recreates the Activity.
+sessionRestorePromise = (async function restoreSavedMasterSession(){
+ try{
+  const {data,error}=await PortalCloud.getClient().auth.getSession();
+  if(error)throw error;
+  if(!data||!data.session||!data.session.user)return;
+  msg('Восстанавливаем сохранённый вход…');
+  const profile=await PortalCloud.getProfile();
+  if(profile.role==='master'){
+   await openMaster(profile);
+  }else{
+   msg('Сохранённый вход не относится к мастеру. Войдите под аккаунтом мастера.');
+  }
+ }catch(error){
+  currentProfile=null;
+  console.warn('[Ремонт рядом] Не удалось восстановить сессию мастера',error);
+  msg('Не удалось автоматически восстановить вход: '+(error.message||String(error)));
+ }
+})();
+
 })();
