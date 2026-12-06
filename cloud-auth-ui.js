@@ -3,6 +3,7 @@
 const pendingJoin = new URLSearchParams(window.location.search).get('join');
 if(pendingJoin){const customerUrl=new URL('customer.html',window.location.href);customerUrl.searchParams.set('join',pendingJoin);customerUrl.hash=window.location.hash;window.location.replace(customerUrl.href);return;}
 const $=s=>document.querySelector(s);
+// Production marker: cloud submit guard deployed with cache version 20261206-8.
 const cloudSubmitGuardV1 = (() => {
  document.addEventListener('submit', event => {
   const form=event.target;
