@@ -47,6 +47,8 @@ assert(get("#content").innerHTML.includes("Первый фотоотчёт"),"cu
 const cloudAuthSource=fs.readFileSync(path.join(__dirname,"..","cloud-auth-ui.js"),"utf8");
 assert(cloudAuthSource.includes("auth.getSession()"),"master portal must restore persisted Supabase sessions");
 assert(cloudAuthSource.includes("restoreSavedMasterSession"),"master portal must recover the master workspace after WebView reload");
+assert(cloudAuthSource.includes("MASTER_ACTIVE_PROJECT_KEY")&&cloudAuthSource.includes("openMasterProject(profile,lastProjectId)"),"master portal must restore selected project after WebView reload");
+assert(cloudAuthSource.includes("savePendingReport")&&cloudAuthSource.includes("restorePendingReport"),"selected report files must survive WebView reload");
 assert(cloudAuthSource.includes("Загружаем фотографии…"),"photo upload must show an in-progress state");
 assert(cloudAuthSource.includes("workReceived")&&cloudAuthSource.includes("materialRemaining"),"finance counters must remain in the cloud master portal");
 assert(cloudAuthSource.includes("<h1>'+esc(title)+'</h1>"),"cloud workspace title must be HTML-escaped");
@@ -57,6 +59,7 @@ assert(!portalCloudSource.includes(".from('projects').insert(payload)"),"cloud p
 const androidSource=fs.readFileSync(path.join(__dirname,"..","android","src","ru","romgold","renovationmaster","MainActivity.java"),"utf8");
 assert(androidSource.includes("webView.restoreState(savedInstanceState)"),"Android shell must restore WebView state after Activity recreation");
 assert(androidSource.includes("onSaveInstanceState(Bundle outState)"),"Android shell must save WebView state");
+assert(androidSource.includes("RenovationNativeFiles")&&androidSource.includes("persistPendingFiles(results)"),"Android shell must preserve selected files if the Activity is recreated");
 assert(androidSource.includes('https://" + PORTAL_HOST + PORTAL_PATH + "?mode=master'),"master APK must load the GitHub Pages cloud portal");
 assert(!androidSource.includes("view.evaluateJavascript"),"master APK must not bypass cloud authentication");
 console.log("SMOKE_TEST_OK");
