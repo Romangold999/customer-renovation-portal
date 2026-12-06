@@ -51,6 +51,10 @@ assert(cloudAuthSource.includes("MASTER_ACTIVE_PROJECT_KEY")&&cloudAuthSource.in
 assert(cloudAuthSource.includes("savePendingReport")&&cloudAuthSource.includes("restorePendingReport"),"selected report files must survive WebView reload");
 assert(cloudAuthSource.includes("Загружаем фотографии…"),"photo upload must show an in-progress state");
 assert(cloudAuthSource.includes("workReceived")&&cloudAuthSource.includes("materialRemaining"),"finance counters must remain in the cloud master portal");
+const masterProjectSource=cloudAuthSource.slice(cloudAuthSource.indexOf("async function openMasterProject"),cloudAuthSource.indexOf("async function openCustomer"));
+assert(masterProjectSource.includes("+workFinanceHtml+purchaseHtml+"),"master project must render the work-finance forms before attaching their handlers");
+for(const id of ["cloudWorkTotalForm","cloudWorkPaymentForm","cloudMaterialFundingForm","cloudPurchaseForm","cloudExpenseForm","cloudStageForm","cloudEstimateForm","cloudReportForm"])assert(masterProjectSource.includes('id="'+id+'"'),"master project form markup missing: "+id);
+
 assert(cloudAuthSource.includes("<h1>'+esc(title)+'</h1>"),"cloud workspace title must be HTML-escaped");
 assert(cloudAuthSource.includes("e.target.dataset.submitting==='1'"),"master project form must prevent duplicate submissions");
 const portalCloudSource=fs.readFileSync(path.join(__dirname,"..","portal-cloud.js"),"utf8");
