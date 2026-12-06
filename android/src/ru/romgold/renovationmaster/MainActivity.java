@@ -100,9 +100,21 @@ public class MainActivity extends Activity {
         });
 
         setContentView(webView);
+        // Restore WebView navigation state when Android recreates this Activity
+        // while the system file picker is in the foreground.
+        boolean restored = false;
+        if (savedInstanceState != null) {
+            try {
+                restored = webView.restoreState(savedInstanceState) != null;
+            } catch (Exception ignored) {
+                restored = false;
+            }
+        }
         // The APK is the master's native shell; authentication and data are shared
         // with the production portal instead of a stale localStorage copy.
-        webView.loadUrl("https://" + PORTAL_HOST + PORTAL_PATH + "?mode=master&build=0.2.7");
+        if (!restored) {
+            webView.loadUrl("https://" + PORTAL_HOST + PORTAL_PATH + "?mode=master&build=0.2.8");
+        }
     }
 
     @Override
@@ -127,6 +139,14 @@ public class MainActivity extends Activity {
             ValueCallback<Uri[]> callback = uploadCallback;
             uploadCallback = null;
             callback.onReceiveValue(results);
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (webView != null) {
+            webView.saveState(outState);
         }
     }
 
