@@ -45,12 +45,18 @@ assert(get("#content").innerHTML.includes("150"),"customer estimate amount missi
 customerTab("reports");
 assert(get("#content").innerHTML.includes("Первый фотоотчёт"),"customer report missing");
 const cloudAuthSource=fs.readFileSync(path.join(__dirname,"..","cloud-auth-ui.js"),"utf8");
+assert(cloudAuthSource.includes("auth.getSession()"),"master portal must restore persisted Supabase sessions");
+assert(cloudAuthSource.includes("restoreSavedMasterSession"),"master portal must recover the master workspace after WebView reload");
+assert(cloudAuthSource.includes("Загружаем фотографии…"),"photo upload must show an in-progress state");
+assert(cloudAuthSource.includes("workReceived")&&cloudAuthSource.includes("materialRemaining"),"finance counters must remain in the cloud master portal");
 assert(cloudAuthSource.includes("<h1>'+esc(title)+'</h1>"),"cloud workspace title must be HTML-escaped");
 assert(cloudAuthSource.includes("e.target.dataset.submitting==='1'"),"master project form must prevent duplicate submissions");
 const portalCloudSource=fs.readFileSync(path.join(__dirname,"..","portal-cloud.js"),"utf8");
 assert(portalCloudSource.includes("rpc('create_master_project'"),"cloud project creation must use the master-only RPC");
 assert(!portalCloudSource.includes(".from('projects').insert(payload)"),"cloud project creation must not insert directly from the client");
 const androidSource=fs.readFileSync(path.join(__dirname,"..","android","src","ru","romgold","renovationmaster","MainActivity.java"),"utf8");
+assert(androidSource.includes("webView.restoreState(savedInstanceState)"),"Android shell must restore WebView state after Activity recreation");
+assert(androidSource.includes("onSaveInstanceState(Bundle outState)"),"Android shell must save WebView state");
 assert(androidSource.includes('https://" + PORTAL_HOST + PORTAL_PATH + "?mode=master'),"master APK must load the GitHub Pages cloud portal");
 assert(!androidSource.includes("view.evaluateJavascript"),"master APK must not bypass cloud authentication");
 console.log("SMOKE_TEST_OK");
