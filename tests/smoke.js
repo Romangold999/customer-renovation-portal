@@ -53,6 +53,9 @@ assert(cloudAuthSource.includes("Загружаем фотографии…"),"p
 assert(cloudAuthSource.includes("workReceived")&&cloudAuthSource.includes("materialRemaining"),"finance counters must remain in the cloud master portal");
 const masterProjectSource=cloudAuthSource.slice(cloudAuthSource.indexOf("async function openMasterProject"),cloudAuthSource.indexOf("async function openCustomer"));
 assert(masterProjectSource.includes("+workFinanceHtml+purchaseHtml+"),"master project must render the work-finance forms before attaching their handlers");
+assert(masterProjectSource.includes("cloudWorkExpenseForm")&&cloudAuthSource.includes("category:'work'"),"work expenses must be added from the work balance and reduce work spending");
+assert(!fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8").includes('data-master-tab="finance"'),"separate master expenses tab must be removed");
+assert(!fs.readFileSync(path.join(__dirname,"..","customer.js"),"utf8").includes("Дополнительные расходы"),"customer must not see a separate additional expenses list");
 for(const id of ["cloudWorkTotalForm","cloudWorkPaymentForm","cloudMaterialFundingForm","cloudPurchaseForm","cloudExpenseForm","cloudStageForm","cloudEstimateForm","cloudReportForm"])assert(masterProjectSource.includes('id="'+id+'"'),"master project form markup missing: "+id);
 
 assert(cloudAuthSource.includes("<h1>'+esc(title)+'</h1>"),"cloud workspace title must be HTML-escaped");
